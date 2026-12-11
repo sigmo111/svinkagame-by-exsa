@@ -402,8 +402,12 @@
     { id: 'samurai', label: 'Самурай ⚔️' },
     { id: 'street', label: 'Уличный стиль 🧢' }
   ];
-  let save = { coins: 0, owned: ['classic'], skin: 'classic', grip: 0, dmg: 0, hp: 0 };
+  let save = { coins: 0, owned: ['classic'], skin: 'classic', grip: 0, dmg: 0, hp: 0, trainOwned: ['sapsan'], trainSkin: 'sapsan', freeSpinAt: 0 };
   try { Object.assign(save, JSON.parse(localStorage.getItem('sapsan_save') || '{}')); } catch (e) {}
+  save.owned = Array.isArray(save.owned) ? save.owned : ['classic'];
+  save.trainOwned = Array.isArray(save.trainOwned) ? save.trainOwned : ['sapsan'];
+  save.trainSkin = save.trainSkin || 'sapsan';
+  save.freeSpinAt = Number(save.freeSpinAt) || 0;
   function persist() {
     try { localStorage.setItem('sapsan_save', JSON.stringify(save)); } catch (e) {}
     document.getElementById('menuBtn').textContent = '☰ 🪙 ' + save.coins;
@@ -411,7 +415,7 @@
   let skinIdx = Math.max(0, SKINS.findIndex(k => k.id === save.skin));
 
   // Экономика и баланс — менять здесь
-  const KM_PER_COIN = 6000, BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
+  const KM_PER_COIN = 6000, COINS_PER_MILESTONE = 20, BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
   const KM_PER_LEVEL = 50000, MAX_HARD_LEVEL = 5;
   const fmt = n => Math.floor(n).toLocaleString('ru-RU');
   let obsV = 400, jumpDur = 0.7;
@@ -425,6 +429,24 @@
   const roofY = () => H * 0.76 - 4 - TRAIN_H;
   function jumpLift() { return jumpTimer > 0 ? Math.min(1, Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5) * JUMP_MAX : 0; }
   const SKIN_PRICE = { classic: 0, headphones: 100, pirate: 150, ninja: 200, cyber: 300, astro: 450, crown: 600, cat: 800, pug: 950, arctic: 1200, dj_frost: 1500, samurai: 1700, street: 1100 };
+  const RARITY = { classic:'обычная', headphones:'редкая', pirate:'редкая', ninja:'необычная', cyber:'необычная', astro:'эпическая', crown:'эпическая', cat:'супермего', pug:'супермего', arctic:'легендарная', dj_frost:'легендарная', samurai:'легендарная', street:'эпическая' };
+  const RARITY_CHANCE = [
+    { id:'rare', label:'Редкая', chance:42, rarity:'редкая' },
+    { id:'unusual', label:'Необычная', chance:30, rarity:'необычная' },
+    { id:'epic', label:'Эпическая', chance:18, rarity:'эпическая' },
+    { id:'legendary', label:'Легендарная', chance:8, rarity:'легендарная' },
+    { id:'super', label:'Супермего', chance:2, rarity:'супермего' }
+  ];
+  const TRAIN_SKINS = [
+    {id:'sapsan',label:'Сапсан',rarity:'редкая',color:'#e2e8f0',dark:'#1e3a8a',stripe:'#dc2626',window:'#0f172a'},
+    {id:'metro',label:'Старый вагон метро',rarity:'необычная',color:'#64748b',dark:'#334155',stripe:'#facc15',window:'#111827'},
+    {id:'red',label:'Красный экспресс',rarity:'эпическая',color:'#ef4444',dark:'#7f1d1d',stripe:'#fbbf24',window:'#172554'},
+    {id:'neon',label:'Неоновый поезд',rarity:'легендарная',color:'#a855f7',dark:'#312e81',stripe:'#22d3ee',window:'#111827'},
+    {id:'gold',label:'Золотой поезд',rarity:'супермего',color:'#fbbf24',dark:'#92400e',stripe:'#fff7ed',window:'#422006'},
+    {id:'cargo',label:'Грузовой состав',rarity:'редкая',color:'#78716c',dark:'#292524',stripe:'#f97316',window:'#1c1917'}
+  ];
+  const TRAIN_BY_ID = Object.fromEntries(TRAIN_SKINS.map(x=>[x.id,x]));
+
   const UPGRADES = {
     grip: { name: 'Крепкие копытца (+5 хватки)', prices: [150, 350, 700] },
     dmg: { name: 'Заточка (+25% урона боссу)', prices: [200, 450, 900] },
@@ -646,7 +668,8 @@
       (started ? btn('resume', 'Продолжить', 'main') : '') +
       btn('start', started ? 'Новая игра: крыша поезда' : '🐷 Игра 1: Побег на поезде', started ? '' : 'main') +
       btn('escape-start', '🚗 Игра 2: Побег от машины', 'main') +
-      btn('top', '🏆 Таблица лидеров') + btn('shop', '🛒 Магазин'));
+      btn('top', '🏆 Таблица лидеров') + btn('shop', '🛒 Магазин') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + btn('trains', '🚆 Поезда') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>');
+    refreshOnlineCount();
   }
   function startEscape() {
     initPigs();
@@ -662,16 +685,57 @@
       btn('escape-start', '🚗 Ещё раз', 'main') + btn('menu', 'В меню'));
   }
   function showShop() {
-    let h = '<h1>Магазин</h1><p>🪙 ' + save.coins + ' · 1 монета за ' + KM_PER_COIN + ' км</p>';
-    Object.keys(UPGRADES).forEach(function(k) {
-      const u = UPGRADES[k], lv = save[k], price = u.prices[lv];
-      h += btn('up:' + k, u.name + ' · ' + lv + '/3 · ' + (price ? '🪙 ' + price : 'максимум'), '', !price || save.coins < price);
-    });
+    let h = '<h1>Магазин свинок</h1><p>🪙 ' + save.coins + ' · 20 монет за каждые ' + KM_PER_COIN + ' км</p>';
     SKINS.forEach(function(k) {
       const own = save.owned.includes(k.id), price = SKIN_PRICE[k.id];
-      h += btn('skin:' + k.id, 'Скин «' + k.label + '» · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), '', !own && save.coins < price);
+      h += btn('skin:' + k.id, '🐷 ' + k.label + ' · ' + (RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), '', !own && save.coins < price);
     });
-    show(h + btn('back', 'Назад', 'main'));
+    show(h + btn('roulette','🎰 Рулетка') + btn('gym','💪 Зал') + btn('trains','🚆 Поезда') + btn('back','Назад','main'));
+  }
+  function showGym() {
+    const level = Number(save.grip)||0, prices = UPGRADES.grip.prices, price = prices[level];
+    show('<h1>💪 Зал</h1><p>Уровень хватки: '+level+'/3</p><p>Чем выше хватка, тем меньше риск потерять свинок на поворотах.</p>' +
+      btn('gym-buy','Тренировка хватки · '+(price ? '🪙 '+price : 'МАКСИМУМ'), 'main', !price || save.coins < price) +
+      btn('back','Назад','main'));
+  }
+  function showTrains() {
+    let h='<h1>🚆 Поезда</h1><p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
+    TRAIN_SKINS.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+t.rarity+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки'), '', !own); });
+    show(h+btn('roulette','🎰 Рулетка')+btn('back','Назад','main'));
+  }
+  function pickWeighted(items) {
+    const total=items.reduce((a,x)=>a+x.weight,0); let roll=Math.random()*total;
+    for (const x of items) { roll-=x.weight; if (roll<=0) return x; }
+    return items[items.length-1];
+  }
+  function rouletteDrop() {
+    const rarity=pickWeighted(RARITY_CHANCE.map(x=>({rarity:x.rarity,weight:x.chance})));
+    const candidates=[];
+    SKINS.filter(x=>(RARITY[x.id]||'редкая')===rarity.rarity && !save.owned.includes(x.id)).forEach(x=>candidates.push({type:'pig',id:x.id,label:x.label,weight:1}));
+    TRAIN_SKINS.filter(x=>x.rarity===rarity.rarity && !save.trainOwned.includes(x.id)).forEach(x=>candidates.push({type:'train',id:x.id,label:x.label,weight:1}));
+    if (!candidates.length) {
+      SKINS.filter(x=>!save.owned.includes(x.id)).forEach(x=>candidates.push({type:'pig',id:x.id,label:x.label,weight:1}));
+      TRAIN_SKINS.filter(x=>!save.trainOwned.includes(x.id)).forEach(x=>candidates.push({type:'train',id:x.id,label:x.label,weight:1}));
+    }
+    if (!candidates.length) return null;
+    return pickWeighted(candidates);
+  }
+  function showRoulette(message) {
+    const wait=Math.max(0,save.freeSpinAt-Date.now()), hours=Math.floor(wait/3600000), mins=Math.ceil((wait%3600000)/60000);
+    const freeText=wait ? 'Бесплатный прокрут через '+hours+' ч '+mins+' мин' : 'Бесплатный прокрут доступен!';
+    show('<h1>🎰 Рулетка</h1><p>🪙 '+save.coins+'</p><p>'+freeText+'</p>'+
+      (message?'<p style="color:#fbbf24;font-weight:bold">'+message+'</p>':'')+
+      '<p style="font-size:12px">Шансы редкости: редкая 42% · необычная 30% · эпическая 18% · легендарная 8% · супермего 2%</p>'+
+      btn('spin-free','🎁 Бесплатно', 'main', !!wait)+btn('spin-paid','Прокрут за 450 🪙','',save.coins<450)+btn('ad-reward','📺 Получить +45 за рекламу','')+btn('back','Назад','main'));
+  }
+  function doSpin(free) {
+    if (free) { if (Date.now()<save.freeSpinAt) return showRoulette(); save.freeSpinAt=Date.now()+30*60*60*1000; }
+    else { if (save.coins<450) return showRoulette('Не хватает монет.'); save.coins-=450; }
+    const drop=rouletteDrop();
+    if (!drop) { save.coins+=free?0:450; return showRoulette('Все предметы этой коллекции уже открыты!'); }
+    if (drop.type==='pig') { save.owned.push(drop.id); save.skin=drop.id; skinIdx=SKINS.findIndex(x=>x.id===drop.id); }
+    else { save.trainOwned.push(drop.id); save.trainSkin=drop.id; }
+    persist(); showRoulette('Выпало: '+(drop.type==='pig'?'🐷 ':'🚆 ')+drop.label+'!');
   }
   function showOver() {
     mode = 'over-screen'; started = false; backTo = 'over'; submitScore();
@@ -731,6 +795,18 @@
   }
   setTimeout(submitScore, 1500);
 
+  function refreshOnlineCount() {
+    fetch(API_BASE + '/api/online').then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+      const el=document.getElementById('onlineCount'); if(el) el.textContent='Сейчас в игре: '+(Number(d.online)||0);
+    }).catch(()=>{ const el=document.getElementById('onlineCount'); if(el) el.textContent='Онлайн: недоступен'; });
+  }
+  function sendPresence() {
+    if (!tg || !tg.initData) return;
+    fetch(API_BASE + '/api/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})}).catch(()=>{});
+  }
+  sendPresence(); setInterval(sendPresence,60000);
+
+
   screen.addEventListener('click', function(e) {
     const b = e.target.closest('button');
     if (!b) return;
@@ -741,6 +817,14 @@
     else if (act === 'top') showTop();
     else if (act === 'menu') showMenu();
     else if (act === 'shop') showShop();
+    else if (act === 'roulette') showRoulette();
+    else if (act === 'gym') showGym();
+    else if (act === 'trains') showTrains();
+    else if (act === 'spin-free') doSpin(true);
+    else if (act === 'spin-paid') doSpin(false);
+    else if (act === 'ad-reward') showRoulette('Реклама ещё не подключена. Монеты начислятся только после подтверждения рекламной сети.');
+    else if (act === 'gym-buy') { const lv=Number(save.grip)||0, cost=UPGRADES.grip.prices[lv]; if(cost && save.coins>=cost){save.coins-=cost;save.grip=lv+1;persist();} showGym(); }
+    else if (act === 'train') { if (save.trainOwned.includes(id)) save.trainSkin=id; persist(); showTrains(); }
     else if (act === 'back') { if (backTo === 'over') showOver(); else if (backTo === 'escape-over') showEscapeOver(); else { mode = 'menu'; showMenu(); } }
     else {
       if (act === 'up') { const p = UPGRADES[id].prices[save[id]]; if (p && save.coins >= p) { save.coins -= p; save[id]++; } }
@@ -811,7 +895,7 @@
       }
     }
 
-    const k = Math.floor(distance / KM_PER_COIN);
+    const k = Math.floor(distance / KM_PER_COIN) * COINS_PER_MILESTONE;
     if (k > paid) { save.coins += k - paid; earned += k - paid; paid = k; persist(); }
     if (mode === 'play') {
       if (distance >= bossAt && aliveCount > 0) startBoss();
@@ -838,9 +922,11 @@
       pig.wobble += effDt * (8 + windForce * 0.15);
       const diff = windForce - effectiveGrip;
       if (diff > 0) {
-        pig.risk = Math.min(1, pig.risk + (diff * 0.018) * effDt);
+        pig.risk = Math.min(1, pig.risk + (diff * Math.max(0.006, 0.018 - (save.grip * 0.003))) * effDt);
         if (pig.risk >= 1) {
-          ejectPig(pig, 'ГОЛДА!');
+          const victims = pigs.filter(p=>p.alive).sort(()=>Math.random()-0.5).slice(0, Math.min(pigs.filter(p=>p.alive).length, 1 + (Math.random()<0.35 ? 1 : 0)));
+          victims.forEach(v=>ejectPig(v, 'УЛЕТЕЛ!'));
+          pigs.filter(p=>p.alive).forEach(p=>p.risk=0);
         }
       } else {
         pig.risk = Math.max(0, pig.risk - 0.65 * effDt);
@@ -929,7 +1015,7 @@
           }
           spawnParticles(b.x, b.y, '#f472b6', 16);
         } else if (b.type === 'shield') {
-          shieldTimer = 6.0;
+          shieldTimer = 3.5;
           spawnParticles(b.x, b.y, '#38bdf8', 16);
         } else if (b.type === 'gold') {
           distance += 10000;
@@ -1389,8 +1475,9 @@
       ctx.lineTo(trainX, trainY);
       ctx.closePath();
     }
+    const trainStyle = TRAIN_BY_ID[save.trainSkin] || TRAIN_BY_ID.sapsan;
     const bg = ctx.createLinearGradient(0, roof, 0, trainY);
-    bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#cbd5e1');
+    bg.addColorStop(0, trainStyle.color); bg.addColorStop(1, trainStyle.dark);
     ctx.fillStyle = bg;
     bodyPath(); ctx.fill();
 
@@ -1398,13 +1485,31 @@
     bodyPath(); ctx.clip();
     // окна и стыки вагонов
     for (let wx = trainX + 14; wx + 30 < flatEnd - 8; wx += 44) {
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = trainStyle.window;
       ctx.beginPath(); ctx.roundRect(wx, roof + 8, 30, 13, 4); ctx.fill();
       ctx.fillStyle = 'rgba(56,189,248,0.35)';
       ctx.fillRect(wx + 3, roof + 10, 24, 4);
     }
     ctx.fillStyle = 'rgba(100,116,139,0.55)';
     for (let wx = trainX + 6 + 132; wx < flatEnd; wx += 132) ctx.fillRect(wx, roof, 2, trainH);
+    // У старого метро заметные раздвижные двери и широкие секции; у грузового — панели кузова.
+    if (save.trainSkin === 'metro') {
+      for (let dx = trainX + 76; dx < flatEnd - 24; dx += 132) {
+        ctx.fillStyle = '#475569'; ctx.fillRect(dx, roof + 5, 28, 35);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.strokeRect(dx, roof + 5, 28, 35);
+        ctx.beginPath(); ctx.moveTo(dx + 14, roof + 5); ctx.lineTo(dx + 14, roof + 40); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(dx + 3, roof + 23, 3, 5); ctx.fillRect(dx + 22, roof + 23, 3, 5);
+      }
+    } else if (save.trainSkin === 'cargo') {
+      for (let dx = trainX + 8; dx < flatEnd - 18; dx += 42) {
+        ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 1; ctx.strokeRect(dx, roof + 4, 34, 36);
+      }
+    } else if (save.trainSkin === 'gold') {
+      ctx.fillStyle = '#fff7ad';
+      for (let dx = trainX + 10; dx < flatEnd - 10; dx += 28) {
+        ctx.beginPath(); ctx.arc(dx, trainY - 5, 1.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // лобовое стекло
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
@@ -1412,10 +1517,10 @@
     ctx.lineTo(flatEnd + 17, roof + 22); ctx.lineTo(flatEnd - 8, roof + 22);
     ctx.closePath(); ctx.fill();
     // полосы
-    ctx.fillStyle = '#dc2626'; ctx.fillRect(trainX, trainY - 14, trainW, 4);
-    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(trainX, trainY - 10, trainW, 10);
+    ctx.fillStyle = trainStyle.stripe; ctx.fillRect(trainX, trainY - 14, trainW, 4);
+    ctx.fillStyle = trainStyle.dark; ctx.fillRect(trainX, trainY - 10, trainW, 10);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'left';
-    for (let wx = trainX + 10; wx < flatEnd - 50; wx += 132) ctx.fillText('САПСАН', wx, trainY - 2.5);
+    for (let wx = trainX + 10; wx < flatEnd - 50; wx += 132) ctx.fillText(save.trainSkin==='metro'?'МЕТРО':save.trainSkin==='cargo'?'ГРУЗ': 'САПСАН', wx, trainY - 2.5);
     ctx.restore();
     ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; bodyPath(); ctx.stroke();
 

@@ -247,6 +247,7 @@
     .lb-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .lb-name b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lb-name small { font-size: 11px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .skin-preview { display:inline-flex; width:30px; height:30px; align-items:center; justify-content:center; font-size:22px; vertical-align:middle; margin-right:5px; filter: drop-shadow(0 0 5px rgba(255,255,255,.25)); }
     .lb-score { font-weight: 800; color: #facc15; font-variant-numeric: tabular-nums; font-size: 13px; }
   </style>
 </head>
@@ -300,7 +301,7 @@
     </div>
 
     <div class="boost-row">
-      <button class="btn-boost" id="boostBtn">⚡ ГИПЕРРАЗГОН</button>
+      <button class="btn-boost" id="boostBtn">⚡ УСКОРЕНИЕ</button>
       <button class="btn-share" id="shareBtn">📤 В ЧАТ</button>
       <button class="btn-restart" id="restartBtn">↻ Заново</button>
     </div>
@@ -430,6 +431,7 @@
   const TRAIN_H = 44, JUMP_MAX = 48, JUMP_CLEAR = 30;
   const roofY = () => H * 0.76 - 4 - TRAIN_H;
   function jumpLift() { return jumpTimer > 0 ? Math.min(1, Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5) * JUMP_MAX : 0; }
+  const SKIN_ICON = { classic:'🐷', cyber:'🕶️', crown:'👑', astro:'🚀', ninja:'🥷', pirate:'🏴‍☠️', headphones:'🎧', cat:'🐱', pug:'🐶', arctic:'🧊', dj_frost:'❄️', samurai:'⚔️', street:'🧢' };
   const SKIN_PRICE = { classic: 0, headphones: 100, pirate: 150, ninja: 200, cyber: 300, astro: 450, crown: 600, cat: 800, pug: 950, arctic: 1200, dj_frost: 1500, samurai: 1700, street: 1100 };
   const RARITY = { classic:'обычная', headphones:'редкая', pirate:'редкая', ninja:'необычная', cyber:'необычная', astro:'эпическая', crown:'эпическая', cat:'супермего', pug:'супермего', arctic:'легендарная', dj_frost:'легендарная', samurai:'легендарная', street:'эпическая' };
   const RARITY_CHANCE = [
@@ -462,6 +464,7 @@
 
   let distance = 0;
   let bestDistance = Number(localStorage.getItem('sapsan_best_km') || 0);
+  let bestEscapeDistance = Number(localStorage.getItem('sapsan_best_escape_m') || 0);
   document.getElementById('bestVal').textContent = fmt(bestDistance) + ' км';
 
   let thrust = 55;
@@ -493,7 +496,7 @@
   let nextBonusTimer = 3.5;
 
   // Отдельный режим: побег свинок от машины.
-  let escapeRun = { distance: 0, speed: 330, spawn: 1.2, obstacles: [], hit: 0, carPulse: 0, coinsPaid: 0 };
+  let escapeRun = { distance: 0, speed: 330, spawn: 1.2, obstacles: [], hit: 0, carPulse: 0, coinsPaid: 0, boostTimer: 0, boostCooldown: 0 };
   const ESCAPE_OBS = ['crate', 'hurdle', 'puddle', 'gate', 'spikes', 'barrel'];
 
   function initPigs() {
@@ -632,12 +635,16 @@
   });
 
   boostBtn.addEventListener('pointerdown', function() {
+    if (mode === 'escape') {
+      if (escapeRun.boostCooldown > 0 || escapeRun.boostTimer > 0) return;
+      escapeRun.boostTimer = 5; escapeRun.boostCooldown = 120;
+      shakeTime = 0.45; sfx.boost(); haptic('heavy');
+      spawnParticles(W * 0.29, H * 0.72, '#38bdf8', 42, 2.0);
+      spawnParticles(W * 0.29, H * 0.72, '#facc15', 22, 1.5);
+      return;
+    }
     if (boostCd > 0 || mode !== 'play') return;
-    boostCd = 120;
-    boostTimer = 1.5;
-    shakeTime = 0.35;
-    sfx.boost();
-    haptic('heavy');
+    boostCd = 120; boostTimer = 1.5; shakeTime = 0.35; sfx.boost(); haptic('heavy');
     spawnParticles(W * 0.1, H * 0.72, '#38bdf8', 30, 1.6);
   });
 
@@ -677,7 +684,7 @@
     const s = RARITY_STYLE[rarity] || RARITY_STYLE['редкая'];
     return '<span style="display:inline-block;color:'+s.color+';background:'+s.bg+';border:1px solid '+s.border+';border-radius:7px;padding:2px 7px;font-weight:900;text-shadow:0 0 9px '+s.color+'">'+rarity+'</span>';
   }
-  function startGame() { initPigs(); started = true; mode = 'play'; screen.classList.remove('show'); }
+  function startGame() { initPigs(); started = true; mode = 'play'; gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; screen.classList.remove('show'); }
   let backTo = 'menu', resumeMode = 'play';
   function showMenu() {
     if (mode === 'play' || mode === 'boss' || mode === 'escape') resumeMode = mode;
@@ -692,21 +699,26 @@
   function startEscape() {
     initPigs();
     mode = 'escape'; started = true;
-    escapeRun = { distance: 0, speed: 330, spawn: 1.0, obstacles: [], hit: 0, carPulse: 0, coinsPaid: 0 };
-    jumpTimer = 0; isDucking = false; setDuck(false); setGrip(false);
+    escapeRun = { distance: 0, speed: 330, spawn: 1.0, obstacles: [], hit: 0, carPulse: 0, coinsPaid: 0, boostTimer: 0, boostCooldown: 0 };
+    gripBtn.style.display = 'none'; boostBtn.style.display = ''; boostBtn.textContent = '⚡ УСКОРЕНИЕ (5 СЕК)';
+    jumpTimer = 0; isDucking = false; setDuck(false); setGrip(false); gripBtn.style.display = 'none';
     document.getElementById('locBanner').textContent = 'ПОБЕГ ОТ МАШИНЫ';
     screen.classList.remove('show');
   }
   function showEscapeOver() {
-    mode = 'over-screen'; started = false; backTo = 'escape-over';
-    show('<h1>Машина догнала свинок!</h1><p>Пробег: ' + fmt(escapeRun.distance) + ' м<br>Собрано монет: 🪙 ' + earned + '<br>Осталось свинок: ' + pigs.filter(p => p.alive).length + '</p>' +
+    bestEscapeDistance = Math.max(bestEscapeDistance, Math.floor(escapeRun.distance));
+    localStorage.setItem('sapsan_best_escape_m', String(bestEscapeDistance));
+    submitScore();
+    mode = 'over-screen';
+    gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; started = false; backTo = 'escape-over';
+    show('<h1>Машина догнала свинок!</h1><p>Пробег: ' + fmt(escapeRun.distance) + ' м<br>Рекорд машинки: ' + fmt(bestEscapeDistance) + ' м<br>Собрано монет: 🪙 ' + earned + '<br>Осталось свинок: ' + pigs.filter(p => p.alive).length + '</p>' +
       btn('escape-start', '🚗 Ещё раз', 'main') + btn('menu', 'В меню'));
   }
   function showShop() {
     let h = '<h1>Магазин свинок</h1><p>🪙 ' + save.coins + ' · 20 монет за каждые ' + KM_PER_COIN + ' км</p>';
     SKINS.forEach(function(k) {
       const own = save.owned.includes(k.id), price = SKIN_PRICE[k.id];
-      h += btn('skin:' + k.id, '🐷 ' + k.label + ' · ' + rarityTag(RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), '', !own && save.coins < price);
+      h += btn('skin:' + k.id, '<span class="skin-preview">' + (SKIN_ICON[k.id] || '🐷') + '</span> ' + k.label + ' · ' + rarityTag(RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), '', !own && save.coins < price);
     });
     show(h + btn('roulette','🎰 Рулетка') + btn('gym','💪 Зал') + btn('trains','🚆 Поезда') + btn('back','Назад','main'));
   }
@@ -764,19 +776,21 @@
   // Пусто = тот же сервер, что отдаёт эту страницу (server.js). Если игра лежит на другом хосте: 'https://твой-сервер.com'
   const API_BASE = 'https://sapsan-game-api.nzabolotnev351.workers.dev';
   const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-  let lastSubmitted = 0, topToken = 0;
+  let lastSubmittedTrain = 0, lastSubmittedEscape = 0, topToken = 0;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function submitScore() {
-    const score = Math.floor(bestDistance);
-    if (!tg || !tg.initData || score <= lastSubmitted) return Promise.resolve();
-    const prev = lastSubmitted;
-    lastSubmitted = score;
+    const trainScore = Math.floor(bestDistance);
+    const escapeScore = Math.floor(bestEscapeDistance);
+    if (!tg || !tg.initData || (trainScore <= lastSubmittedTrain && escapeScore <= lastSubmittedEscape)) return Promise.resolve();
+    const prevTrain = lastSubmittedTrain, prevEscape = lastSubmittedEscape;
+    lastSubmittedTrain = Math.max(lastSubmittedTrain, trainScore);
+    lastSubmittedEscape = Math.max(lastSubmittedEscape, escapeScore);
     return fetch(API_BASE + '/api/score', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ initData: tg.initData, score: score })
-    }).then(function(r) { if (!r.ok) throw new Error('bad'); }).catch(function() { lastSubmitted = prev; });
+      body: JSON.stringify({ initData: tg.initData, score: trainScore, escapeScore: escapeScore })
+    }).then(function(r) { if (!r.ok) throw new Error('bad'); }).catch(function() { lastSubmittedTrain = prevTrain; lastSubmittedEscape = prevEscape; });
   }
 
   function lbRow(r, rank, me) {
@@ -785,20 +799,20 @@
       '<div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
       (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' +
       '<div class="lb-name"><b>' + esc(name) + '</b>' + (r.username ? '<small>@' + esc(r.username) + '</small>' : '') + '</div>' +
-      '<div class="lb-score">' + fmt(r.score) + ' км</div></div>';
+      '<div class="lb-score"><small>🚆 ' + fmt(r.score || 0) + ' км</small><br><small>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><br><b>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
 
   function showTop() {
     if (mode === 'play' || mode === 'boss' || mode === 'escape') { resumeMode = mode; backTo = 'menu'; }
     mode = 'menu';
     const token = ++topToken, myId = tgUser ? tgUser.id : null;
-    const meRow = { name: tgUser ? ((tgUser.first_name || '') + ' ' + (tgUser.last_name || '')).trim() : 'Ты', username: tgUser && tgUser.username, photo: tgUser && tgUser.photo_url, score: Math.floor(bestDistance) };
-    show('<h1>🏆 Лидеры</h1><p>Загрузка…</p>' + btn('back', 'Назад', 'main'));
+    const meRow = { name: tgUser ? ((tgUser.first_name || '') + ' ' + (tgUser.last_name || '')).trim() : 'Ты', username: tgUser && tgUser.username, photo: tgUser && tgUser.photo_url, score: Math.floor(bestDistance), escapeScore: Math.floor(bestEscapeDistance), bestScore: Math.max(Math.floor(bestDistance), Math.floor(bestEscapeDistance)) };
+    show('<h1>🏆 Лидеры двух игр</h1><p>Загрузка…</p>' + btn('back', 'Назад', 'main'));
     submitScore().then(function() { return fetch(API_BASE + '/api/top'); })
       .then(function(r) { if (!r.ok) throw new Error('bad'); return r.json(); })
       .then(function(list) {
         if (token !== topToken || mode !== 'menu') return;
-        let h = '<h1>🏆 Лидеры</h1><div class="lb-list">';
+        let h = '<h1>🏆 Лидеры двух игр</h1><p>Сортировка по самому большому рекорду: 🚆 поезд (км) или 🚗 машинка (м).</p><div class="lb-list">';
         list.forEach(function(r, i) { h += lbRow(r, i + 1, myId != null && String(r.id) === String(myId)); });
         if (!list.length) h += '<p>Пока никого нет. Стань первым!</p>';
         if (myId != null && !list.some(function(r) { return String(r.id) === String(myId); })) h += lbRow(meRow, '—', true);
@@ -944,6 +958,8 @@
     cityOffset = (cityOffset + currentSpeed * 0.45 * effDt) % 600;
     railOffset = (railOffset + currentSpeed * 2.4 * effDt) % 60;
 
+    if (mode === 'play' && turning > 0 && Math.random() < 0.8) spawnParticles(W * 0.18 + Math.random() * W * 0.5, roofY() + TRAIN_H, '#fbbf24', 2, 0.7);
+    if (mode === 'play' && boostTimer > 0 && Math.random() < 0.75) spawnParticles(W * 0.12, roofY() + TRAIN_H, '#38bdf8', 3, 1.2);
     if (mode === 'play' && Math.random() < (boostTimer > 0 ? 0.9 : 0.45)) {
       spawnParticles(W * 0.15 + Math.random() * W * 0.55, H * 0.76, boostTimer > 0 ? '#38bdf8' : '#facc15', 1, 0.7);
     }
@@ -1084,7 +1100,11 @@
 
   function updateEscape(dt) {
     const alive = pigs.filter(p => p.alive);
-    escapeRun.speed = Math.min(560, 330 + escapeRun.distance * 0.012);
+    escapeRun.boostTimer = Math.max(0, escapeRun.boostTimer - dt);
+    escapeRun.boostCooldown = Math.max(0, escapeRun.boostCooldown - dt);
+    escapeRun.speed = Math.min(560, 330 + escapeRun.distance * 0.012) * (escapeRun.boostTimer > 0 ? 1.75 : 1);
+    boostBtn.textContent = escapeRun.boostTimer > 0 ? '⚡ УСКОРЕНИЕ ' + Math.ceil(escapeRun.boostTimer) + 'с' : escapeRun.boostCooldown > 0 ? '⏳ ' + Math.ceil(escapeRun.boostCooldown) + 'с' : '⚡ УСКОРЕНИЕ (5 СЕК)';
+    boostBtn.disabled = escapeRun.boostCooldown > 0;
     escapeRun.distance += escapeRun.speed * dt * 0.1;
     escapeRun.carPulse += dt * 5;
     escapeRun.spawn -= dt;
@@ -1106,7 +1126,7 @@
         if (!avoided) {
           ob.hit = true;
           const victim = pigs.slice().reverse().find(p => p.alive);
-          if (victim) { victim.alive = false; escapeRun.hit++; haptic('error'); spawnParticles(W * 0.29, H * 0.72, '#fb7185', 12); }
+          if (victim) { victim.alive = false; escapeRun.hit++; haptic('error'); shakeTime = 0.32; spawnParticles(W * 0.29, H * 0.72, '#fb7185', 30, 1.8); spawnParticles(W * 0.29, H * 0.72, '#facc15', 18, 1.4); }
         }
       }
       if (ob.x < -90) escapeRun.obstacles.splice(i, 1);

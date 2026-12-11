@@ -416,7 +416,7 @@
   let skinIdx = Math.max(0, SKINS.findIndex(k => k.id === save.skin));
 
   // Экономика и баланс — менять здесь
-  const KM_PER_COIN = 6000, COINS_PER_MILESTONE = 20, BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
+  const KM_PER_COIN = 20000, COINS_PER_MILESTONE = 25, BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
   const KM_PER_LEVEL = 50000, MAX_HARD_LEVEL = 5;
   const fmt = n => Math.floor(n).toLocaleString('ru-RU');
   let obsV = 400, jumpDur = 0.7;
@@ -715,7 +715,7 @@
       btn('escape-start', '🚗 Ещё раз', 'main') + btn('menu', 'В меню'));
   }
   function showShop() {
-    let h = '<h1>Магазин свинок</h1><p>🪙 ' + save.coins + ' · 20 монет за каждые ' + KM_PER_COIN + ' км</p>';
+    let h = '<h1>Магазин свинок</h1><p>🪙 ' + save.coins + ' · 25 монет за каждые ' + KM_PER_COIN + ' км</p>';
     SKINS.forEach(function(k) {
       const own = save.owned.includes(k.id), price = SKIN_PRICE[k.id];
       h += btn('skin:' + k.id, '<span class="skin-preview">' + (SKIN_ICON[k.id] || '🐷') + '</span> ' + k.label + ' · ' + rarityTag(RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), '', !own && save.coins < price);

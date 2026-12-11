@@ -430,12 +430,17 @@
   const fmt = n => Math.floor(n).toLocaleString('ru-RU');
   let obsV = 400, jumpDur = 0.7;
   const gap = () => W * 0.068, pigScale = () => Math.min(1.25, gap() / 30);
-  const OBS_TYPES = ['beam', 'low', 'pole', 'sign', 'crate', 'hurdle', 'gate', 'puddle'], OBS_HALF = {
-    beam: 26, low: 30, pole: 28, sign: 18, crate: 25, hurdle: 32, gate: 30, puddle: 34
+  const OBS_TYPES = [
+    'beam', 'low', 'pole', 'sign', 'crate', 'hurdle', 'gate', 'puddle',
+    'cone', 'tire', 'suitcase', 'roadbarrier', 'hydrant', 'toolbox',
+    'shoppingcart', 'satellite', 'hanging_chain', 'low_pipe', 'cables', 'banner'
+  ], OBS_HALF = {
+    beam: 26, low: 30, pole: 28, sign: 18, crate: 25, hurdle: 32, gate: 30, puddle: 34,
+    cone: 19, tire: 24, suitcase: 22, roadbarrier: 36, hydrant: 21, toolbox: 23,
+    shoppingcart: 31, satellite: 27, hanging_chain: 27, low_pipe: 31, cables: 29, banner: 34
   };
-  // Только низкая балка проходится пригибанием. Остальные препятствия нельзя
-  // пересечь простым удержанием кнопки приседания.
-  const isDuckType = t => t === 'beam';
+  // Низкие конструкции проходятся пригибанием; остальные препятствия перепрыгиваются.
+  const isDuckType = t => ['beam', 'hanging_chain', 'low_pipe', 'cables', 'banner'].includes(t);
   const isJumpType = t => !isDuckType(t);
   const TRAIN_H = 44, JUMP_MAX = 48, JUMP_CLEAR = 30;
   const roofY = () => H * 0.76 - 4 - TRAIN_H;
@@ -586,9 +591,12 @@
 
   let duckHeld = false;
   function setDuck(state) {
-    if (state && !duckHeld) { sfx.duck(); haptic('light'); }
-    duckHeld = state;
-    isDucking = state && !tired && jumpTimer <= 0;
+    // Нельзя одновременно использовать приседание и прыжок:
+    // нажатие приседания в воздухе не должно давать защиту от низких препятствий.
+    const canDuck = state && jumpTimer <= 0 && !tired;
+    if (canDuck && !duckHeld) { sfx.duck(); haptic('light'); }
+    duckHeld = canDuck;
+    isDucking = canDuck;
     duckBtn.classList.toggle('active', isDucking);
   }
 
@@ -1077,7 +1085,10 @@
           const jumpRemainingAtCrossing = Math.min(jumpDur, jumpTimer + effDt * (1 - crossing));
           const liftAtCrossing = jumpRemainingAtCrossing > 0
             ? Math.min(1, Math.sin(Math.PI * jumpRemainingAtCrossing / jumpDur) * 2.5) * JUMP_MAX : 0;
-          const avoided = isJumpType(obs.type) ? liftAtCrossing >= JUMP_CLEAR : (isDuckType(obs.type) && duckHeld && !tired);
+          // Прыжок и приседание не складываются: для балки нужно быть на крыше
+          // в момент пересечения, а для остальных препятствий — реально находиться в прыжке.
+          const duckingAtCrossing = isDuckType(obs.type) && duckHeld && !tired && jumpRemainingAtCrossing <= 0;
+          const avoided = isJumpType(obs.type) ? liftAtCrossing >= JUMP_CLEAR : duckingAtCrossing;
           if (avoided) return;
           obs.hit[p.slot] = true;
           if (mode === 'boss') hurt(p, 35); else ejectPig(p, 'ГОЛДА!');
@@ -1709,7 +1720,7 @@
         ctx.beginPath(); ctx.moveTo(x, roofL - 25); ctx.lineTo(x + 13, roofL - 5); ctx.lineTo(x - 13, roofL - 5); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('!', x, roofL - 8);
-      } else if (low) {
+      } else if (t === 'low') {
         // упавшая ветка лежит на крыше: нужно ПРЫГНУТЬ
         [[-14, -4, 14], [0, 2, 18], [14, 6, 13]].forEach(function(t) {
           ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3;
@@ -1723,6 +1734,83 @@
         ctx.beginPath(); ctx.ellipse(x - 22, roofL - 6.5, 3, 5.5, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(x - 14, roofL - 9); ctx.lineTo(x + 8, roofL - 9); ctx.moveTo(x - 8, roofL - 4); ctx.lineTo(x + 16, roofL - 4); ctx.stroke();
+      } else if (t === 'cone') {
+        // Дорожный конус.
+        ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x, roofL - 30); ctx.lineTo(x + 15, roofL); ctx.lineTo(x - 15, roofL); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff7ed'; ctx.fillRect(x - 10, roofL - 12, 20, 5);
+        ctx.fillStyle = '#c2410c'; ctx.fillRect(x - 19, roofL - 3, 38, 4);
+      } else if (t === 'tire') {
+        // Покрышка.
+        ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(x, roofL - 12, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.arc(x, roofL - 12, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, roofL - 12, 11, 0, Math.PI * 2); ctx.stroke();
+      } else if (t === 'suitcase') {
+        // Оставленный чемодан.
+        ctx.fillStyle = '#7c3aed'; ctx.strokeStyle = '#312e81'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(x - 17, roofL - 25, 34, 24, 5); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ddd6fe'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - 7, roofL - 31, 14, 8, 3); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(x - 2, roofL - 16, 4, 5);
+      } else if (t === 'roadbarrier') {
+        // Дорожное ограждение.
+        ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2;
+        ctx.fillRect(x - 31, roofL - 22, 62, 17); ctx.strokeRect(x - 31, roofL - 22, 62, 17);
+        ctx.fillStyle = '#fff'; for (let k = -22; k <= 18; k += 20) {
+          ctx.beginPath(); ctx.moveTo(x + k, roofL - 21); ctx.lineTo(x + k + 9, roofL - 21); ctx.lineTo(x + k + 1, roofL - 6); ctx.lineTo(x + k - 8, roofL - 6); ctx.fill();
+        }
+        ctx.fillStyle = '#475569'; ctx.fillRect(x - 25, roofL - 5, 6, 5); ctx.fillRect(x + 19, roofL - 5, 6, 5);
+      } else if (t === 'hydrant') {
+        // Пожарный гидрант.
+        ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(x - 10, roofL - 24, 20, 24, 5); ctx.fill(); ctx.stroke();
+        ctx.fillRect(x - 15, roofL - 19, 30, 7);
+        ctx.beginPath(); ctx.arc(x, roofL - 25, 8, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#fca5a5'; ctx.fillRect(x - 4, roofL - 17, 8, 5);
+      } else if (t === 'toolbox') {
+        // Металлический ящик с инструментами.
+        ctx.fillStyle = '#0f766e'; ctx.strokeStyle = '#134e4a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(x - 20, roofL - 22, 40, 21, 4); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#99f6e4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - 8, roofL - 29, 16, 9, 3); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(x - 3, roofL - 14, 6, 4);
+      } else if (t === 'shoppingcart') {
+        // Тележка супермаркета.
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4; ctx.beginPath();
+        ctx.moveTo(x - 22, roofL - 25); ctx.lineTo(x - 14, roofL - 5); ctx.lineTo(x + 22, roofL - 5); ctx.lineTo(x + 27, roofL - 22); ctx.lineTo(x - 22, roofL - 22); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.arc(x - 9, roofL - 2, 4, 0, Math.PI * 2); ctx.arc(x + 17, roofL - 2, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.fillRect(x - 12, roofL - 19, 25, 9);
+      } else if (t === 'satellite') {
+        // Небольшая антенна.
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, roofL); ctx.lineTo(x, roofL - 25); ctx.stroke();
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(x, roofL - 25, 15, 7, -0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 11, roofL - 29); ctx.lineTo(x + 11, roofL - 21); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(x, roofL - 14, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (t === 'hanging_chain') {
+        // Свисающая цепь: пригнуться.
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, roofL - 20); ctx.stroke();
+        for (let cy = 10; cy < roofL - 22; cy += 13) {
+          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, cy, 3, 6, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(x - 17, roofL - 23, 34, 8);
+      } else if (t === 'low_pipe') {
+        // Толстая труба над крышей.
+        const pg = ctx.createLinearGradient(x - 16, 0, x + 16, 0);
+        pg.addColorStop(0, '#475569'); pg.addColorStop(.5, '#cbd5e1'); pg.addColorStop(1, '#64748b');
+        ctx.fillStyle = pg; ctx.fillRect(x - 14, 0, 28, roofL - 21);
+        ctx.fillStyle = '#334155'; ctx.fillRect(x - 20, roofL - 29, 40, 12);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 16, roofL - 27, 32, 3);
+      } else if (t === 'cables') {
+        // Провисающие провода.
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4; ctx.beginPath();
+        ctx.moveTo(x - 32, 0); ctx.quadraticCurveTo(x, roofL - 17, x + 32, 0); ctx.stroke();
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.moveTo(x - 32, 3); ctx.quadraticCurveTo(x, roofL - 13, x + 32, 3); ctx.stroke();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(x, roofL - 17, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (t === 'banner') {
+        // Низкий рекламный баннер на стойках.
+        ctx.fillStyle = '#475569'; ctx.fillRect(x - 27, 0, 5, roofL - 20); ctx.fillRect(x + 22, 0, 5, roofL - 20);
+        ctx.fillStyle = '#db2777'; ctx.strokeStyle = '#831843'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(x - 31, roofL - 30, 62, 12, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('САПСАН', x, roofL - 21);
       } else if (t === 'crate') {
         // Ящик на крыше — перепрыгнуть.
         ctx.fillStyle = '#92400e'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2;
@@ -1775,10 +1863,10 @@
         ctx.beginPath(); ctx.roundRect(x - 26, bot - bh, 52, bh, 4); ctx.stroke();
       }
       const ly = low ? roofL - 56 : roofL - 14 - 18 - 34;
-      ctx.fillStyle = low ? '#ef4444' : '#facc15';
+      ctx.fillStyle = low ? '#facc15' : '#ef4444';
       ctx.beginPath(); ctx.roundRect(x - 46, ly, 92, 22, 6); ctx.fill();
       ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = low ? '#fff' : '#0f172a';
+      ctx.fillStyle = low ? '#0f172a' : '#fff';
       ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(low ? '▲ ПРЫГАЙ' : '▼ ПРИГНИСЬ', x, ly + 15.5);
     });

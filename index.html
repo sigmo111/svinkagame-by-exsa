@@ -238,6 +238,16 @@
     .screen button { width: 100%; max-width: 320px; flex-shrink: 0; padding: 13px; border: 1px solid #475569; border-radius: 12px; background: #1e293b; color: #fff; font-weight: 800; font-size: 14px; }
     .screen button.main { background: #be185d; border-color: #f472b6; }
     .screen button:disabled { opacity: .45; }
+    .lb-list { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    .lb-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; text-align: left; }
+    .lb-row.me { border-color: #f472b6; background: #3b1230; }
+    .lb-rank { width: 26px; font-weight: 800; color: #94a3b8; text-align: center; flex-shrink: 0; }
+    .lb-av { position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; flex-shrink: 0; background: linear-gradient(135deg, #ec4899, #8b5cf6); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+    .lb-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .lb-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .lb-name b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-name small { font-size: 11px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-score { font-weight: 800; color: #facc15; font-variant-numeric: tabular-nums; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -258,6 +268,7 @@
       </div>
     </div>
     <div class="top-btns">
+      <button class="icon-btn" id="topBtn">🏆</button>
       <button class="icon-btn" id="menuBtn">☰ 🪙 0</button>
       <button class="icon-btn" id="soundBtn">🔊</button>
     </div>
@@ -454,8 +465,8 @@
   let bonuses = [];
   let particles = [];
   let drones = [
-    { xRatio: 0.22, phase: 0, text: 'давай держись!' },
-    { xRatio: 0.48, phase: 2.1, text: 'голдишку зарабатывай' },
+    { xRatio: 0.22, phase: 0, text: 'коч братан' },
+    { xRatio: 0.48, phase: 2.1, text: 'коч братан' },
     { xRatio: 0.74, phase: 4.2, text: 'держись бро' }
   ];
 
@@ -552,7 +563,7 @@
   function setDuck(state) {
     if (state && !duckHeld) { sfx.duck(); haptic('light'); }
     duckHeld = state;
-    isDucking = state && !tired;
+    isDucking = state && !tired && jumpTimer <= 0;
     duckBtn.classList.toggle('active', isDucking);
   }
 
@@ -649,7 +660,7 @@
     mode = 'menu'; backTo = 'menu';
     show('<h1>Сапсан:<br>Безумие Свинок</h1><p>🪙 ' + save.coins + ' · Рекорд ' + fmt(bestDistance) + ' км</p>' +
       (started ? btn('resume', 'Продолжить', 'main') : '') +
-      btn('start', started ? 'Новая игра' : 'Играть', started ? '' : 'main') + btn('shop', '🛒 Магазин'));
+      btn('start', started ? 'Новая игра' : 'Играть', started ? '' : 'main') + btn('top', '🏆 Таблица лидеров') + btn('shop', '🛒 Магазин'));
   }
   function showShop() {
     let h = '<h1>Магазин</h1><p>🪙 ' + save.coins + ' · 1 монета за ' + KM_PER_COIN + ' км</p>';
@@ -664,16 +675,70 @@
     show(h + btn('back', 'Назад', 'main'));
   }
   function showOver() {
-    mode = 'over-screen'; started = false; backTo = 'over';
+    mode = 'over-screen'; started = false; backTo = 'over'; submitScore();
     show('<h1>Поезд опустел</h1><p>Дистанция: ' + fmt(distance) + ' км<br>Заработано: 🪙 ' + earned + '<br>Рекорд: ' + fmt(bestDistance) + ' км</p>' +
-      btn('start', 'Играть снова', 'main') + btn('shop', '🛒 Магазин') + btn('menu', 'В меню'));
+      btn('start', 'Играть снова', 'main') + btn('top', '🏆 Таблица лидеров') + btn('shop', '🛒 Магазин') + btn('menu', 'В меню'));
   }
+  // ===== Таблица лидеров =====
+  // Пусто = тот же сервер, что отдаёт эту страницу (server.js). Если игра лежит на другом хосте: 'https://твой-сервер.com'
+  const API_BASE = '';
+  const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  let lastSubmitted = 0, topToken = 0;
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function submitScore() {
+    const score = Math.floor(bestDistance);
+    if (!tg || !tg.initData || score <= lastSubmitted) return Promise.resolve();
+    const prev = lastSubmitted;
+    lastSubmitted = score;
+    return fetch(API_BASE + '/api/score', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData, score: score })
+    }).then(function(r) { if (!r.ok) throw new Error('bad'); }).catch(function() { lastSubmitted = prev; });
+  }
+
+  function lbRow(r, rank, me) {
+    const name = r.name || r.username || 'Игрок';
+    return '<div class="lb-row' + (me ? ' me' : '') + '"><div class="lb-rank">' + rank + '</div>' +
+      '<div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
+      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' +
+      '<div class="lb-name"><b>' + esc(name) + '</b>' + (r.username ? '<small>@' + esc(r.username) + '</small>' : '') + '</div>' +
+      '<div class="lb-score">' + fmt(r.score) + ' км</div></div>';
+  }
+
+  function showTop() {
+    if (mode === 'play' || mode === 'boss') { resumeMode = mode; backTo = 'menu'; }
+    mode = 'menu';
+    const token = ++topToken, myId = tgUser ? tgUser.id : null;
+    const meRow = { name: tgUser ? ((tgUser.first_name || '') + ' ' + (tgUser.last_name || '')).trim() : 'Ты', username: tgUser && tgUser.username, photo: tgUser && tgUser.photo_url, score: Math.floor(bestDistance) };
+    show('<h1>🏆 Лидеры</h1><p>Загрузка…</p>' + btn('back', 'Назад', 'main'));
+    submitScore().then(function() { return fetch(API_BASE + '/api/top'); })
+      .then(function(r) { if (!r.ok) throw new Error('bad'); return r.json(); })
+      .then(function(list) {
+        if (token !== topToken || mode !== 'menu') return;
+        let h = '<h1>🏆 Лидеры</h1><div class="lb-list">';
+        list.forEach(function(r, i) { h += lbRow(r, i + 1, r.id === myId); });
+        if (!list.length) h += '<p>Пока никого нет. Стань первым!</p>';
+        if (myId != null && !list.some(function(r) { return r.id === myId; })) h += lbRow(meRow, '—', true);
+        h += '</div>';
+        if (!tg || !tg.initData) h += '<p style="font-size:12px;color:#94a3b8">Открой игру в Telegram, чтобы попасть в таблицу</p>';
+        show(h + btn('back', 'Назад', 'main'));
+      })
+      .catch(function() {
+        if (token !== topToken || mode !== 'menu') return;
+        show('<h1>🏆 Лидеры</h1><p>Таблица пока недоступна — нет связи с сервером.</p><div class="lb-list">' + lbRow(meRow, '—', true) + '</div>' + btn('back', 'Назад', 'main'));
+      });
+  }
+  setTimeout(submitScore, 1500);
+
   screen.addEventListener('click', function(e) {
     const b = e.target.closest('button');
     if (!b) return;
     const [act, id] = b.dataset.act.split(':');
     if (act === 'start') startGame();
     else if (act === 'resume') { mode = resumeMode; screen.classList.remove('show'); }
+    else if (act === 'top') showTop();
     else if (act === 'menu') showMenu();
     else if (act === 'shop') showShop();
     else if (act === 'back') { if (backTo === 'over') showOver(); else { mode = 'menu'; showMenu(); } }
@@ -687,6 +752,7 @@
     }
   });
   document.getElementById('menuBtn').addEventListener('click', showMenu);
+  document.getElementById('topBtn').addEventListener('click', showTop);
 
   soundBtn.addEventListener('click', function() {
     soundEnabled = !soundEnabled;
@@ -722,7 +788,7 @@
     stamina = isDucking ? Math.max(0, stamina - dt) : Math.min(2.5, stamina + dt * 0.7);
     if (stamina <= 0) tired = true;
     if (stamina > 1) tired = false;
-    isDucking = duckHeld && !tired;
+    isDucking = duckHeld && !tired && jumpTimer <= 0;
     duckBtn.classList.toggle('active', isDucking);
     duckBtn.style.opacity = tired ? 0.4 : 0.5 + stamina / 5;
 

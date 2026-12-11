@@ -480,7 +480,7 @@
   };
   let mode = 'menu', started = false, paid = 0, earned = 0, overTimer = 0;
   let jumpTimer = 0, stamina = 2.5, tired = false, boostCd = 0;
-  let turnTimer = 20, warnTimer = 0, turning = 0, flyOff = 0;
+  let turnTimer = 20, warnTimer = 0, turning = 0, flyOff = 0, turnLossResolved = false;
   let boss = null, bossAt = FIRST_BOSS_KM, bossCount = 0, items = [], itemTimer = 0;
 
   let distance = 0;
@@ -615,7 +615,9 @@
 
   const jumpBtn = document.getElementById('jumpBtn');
   function jump() {
-    if (jumpTimer > 0 || (mode !== 'play' && mode !== 'boss' && mode !== 'escape')) return;
+    if (jumpTimer > 0 || tired || stamina < 0.45 || (mode !== 'play' && mode !== 'boss' && mode !== 'escape')) return;
+    stamina = Math.max(0, stamina - 0.45);
+    if (stamina <= 0) tired = true;
     setDuck(false);
     jumpDur = Math.max(0.7, Math.min(2.2, gap() * 9 / Math.max(1, obsV) + 0.45));
     jumpTimer = jumpDur;
@@ -1023,23 +1025,13 @@
       spawnParticles(W * 0.15 + Math.random() * W * 0.55, H * 0.76, boostTimer > 0 ? '#38bdf8' : '#facc15', 1, 0.7);
     }
 
-    const effectiveGrip = Math.min(130, BASE_GRIP + save.grip * 5 + (isGripping ? 42 : 0) + (shieldTimer > 0 ? 100 : 0));
     const windForce = mode === 'boss' ? 0 : (thrust * 0.85) + (boostTimer > 0 ? 28 : 0);
-
+    // Ветер влияет только на покачивание. Потеря свинок проверяется отдельно,
+    // один раз за поворот, а не накапливается постоянно во время поездки.
     pigs.forEach(function(pig) {
       if (!pig.alive) return;
       pig.wobble += effDt * (8 + windForce * 0.15);
-      const diff = windForce - effectiveGrip;
-      if (diff > 0) {
-        pig.risk = Math.min(1, pig.risk + (diff * Math.max(0.006, 0.018 - (save.grip * 0.003))) * effDt);
-        if (pig.risk >= 1) {
-          const victims = pigs.filter(p=>p.alive).sort(()=>Math.random()-0.5).slice(0, Math.min(pigs.filter(p=>p.alive).length, 1 + (Math.random()<0.35 ? 1 : 0)));
-          victims.forEach(v=>ejectPig(v, 'УЛЕТЕЛ!'));
-          pigs.filter(p=>p.alive).forEach(p=>p.risk=0);
-        }
-      } else {
-        pig.risk = Math.max(0, pig.risk - 0.65 * effDt);
-      }
+      pig.risk = 0;
     });
 
     nextObstacleTimer -= effDt;
@@ -1218,16 +1210,20 @@
 
   function updateTurn(dt) {
     if (turning > 0) {
-      turning = Math.max(0, turning - dt);
-      flyOff -= dt;
-      if (!isGripping && shieldTimer <= 0 && flyOff <= 0) {
-        const p = pigs.find(p => p.alive);
-        if (p) ejectPig(p, 'УЛЕТЕЛ!');
-        flyOff = 0.18;
+      // Риск потери проверяется только один раз за поворот:
+      // без прокачанной хватки — 10% на потерю 1–2 свинок.
+      if (!turnLossResolved) {
+        turnLossResolved = true;
+        if ((Number(save.grip) || 0) === 0 && !isGripping && shieldTimer <= 0 && Math.random() < 0.10) {
+          const alive = pigs.filter(p => p.alive);
+          const count = Math.min(alive.length, Math.random() < 0.5 ? 1 : 2);
+          alive.sort(() => Math.random() - 0.5).slice(0, count).forEach(p => ejectPig(p, 'УЛЕТЕЛ!'));
+        }
       }
+      turning = Math.max(0, turning - dt);
     } else if (warnTimer > 0) {
       warnTimer = Math.max(0, warnTimer - dt);
-      if (!warnTimer) { turning = 2.2; flyOff = 0.25; }
+      if (!warnTimer) { turning = 2.2; turnLossResolved = false; }
     } else if ((turnTimer -= dt) <= 0) {
       warnTimer = 2.5; obstacles = []; turnTimer = 18 + Math.random() * 10;
       haptic('heavy'); playTone(880, 'square', 0.3);

@@ -106,6 +106,33 @@ export default {
       return json({ ok: true, service: "sapsan-leaderboard" });
     }
 
+    if (url.pathname === "/api/online" && request.method === "GET") {
+      try {
+        const cutoff = Math.floor(Date.now() / 1000) - 120;
+        await env.DB.prepare("DELETE FROM online_players WHERE last_seen < ?").bind(cutoff).run();
+        const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM online_players WHERE last_seen >= ?").bind(cutoff).first();
+        return json({ online: Number(row?.count) || 0 });
+      } catch {
+        return json({ error: "Online counter is not initialized" }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/presence" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const user = await verifyTelegramInitData(body?.initData, env.BOT_TOKEN);
+        if (!user) return json({ error: "Invalid Telegram data" }, 403);
+        const now = Math.floor(Date.now() / 1000);
+        await env.DB.prepare(
+          `INSERT INTO online_players (user_id, last_seen) VALUES (?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen`
+        ).bind(String(user.id), now).run();
+        return json({ ok: true });
+      } catch {
+        return json({ error: "Could not update presence" }, 500);
+      }
+    }
+
     if (url.pathname === "/api/top" && request.method === "GET") {
       try {
         const result = await env.DB.prepare(

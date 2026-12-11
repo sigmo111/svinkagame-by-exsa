@@ -423,8 +423,10 @@
   const OBS_TYPES = ['beam', 'low', 'pole', 'sign', 'crate', 'hurdle', 'gate', 'puddle'], OBS_HALF = {
     beam: 26, low: 30, pole: 28, sign: 18, crate: 25, hurdle: 32, gate: 30, puddle: 34
   };
-  // Препятствия на крыше требуют прыжка; нависающие конструкции — пригнуться.
-  const isJumpType = t => ['low', 'sign', 'pole', 'crate', 'hurdle', 'puddle'].includes(t);
+  // Только низкая балка проходится пригибанием. Остальные препятствия нельзя
+  // пересечь простым удержанием кнопки приседания.
+  const isDuckType = t => t === 'beam';
+  const isJumpType = t => !isDuckType(t);
   const TRAIN_H = 44, JUMP_MAX = 48, JUMP_CLEAR = 30;
   const roofY = () => H * 0.76 - 4 - TRAIN_H;
   function jumpLift() { return jumpTimer > 0 ? Math.min(1, Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5) * JUMP_MAX : 0; }
@@ -443,7 +445,8 @@
     {id:'red',label:'Красный экспресс',rarity:'эпическая',color:'#ef4444',dark:'#7f1d1d',stripe:'#fbbf24',window:'#172554'},
     {id:'neon',label:'Неоновый поезд',rarity:'легендарная',color:'#a855f7',dark:'#312e81',stripe:'#22d3ee',window:'#111827'},
     {id:'gold',label:'Золотой поезд',rarity:'супермего',color:'#fbbf24',dark:'#92400e',stripe:'#fff7ed',window:'#422006'},
-    {id:'cargo',label:'Грузовой состав',rarity:'редкая',color:'#78716c',dark:'#292524',stripe:'#f97316',window:'#1c1917'}
+    {id:'cargo',label:'Грузовой состав',rarity:'редкая',color:'#78716c',dark:'#292524',stripe:'#f97316',window:'#1c1917'},
+    {id:'tsc',label:'Чёрный Сапсан ТЦК',rarity:'легендарная',color:'#171717',dark:'#050505',stripe:'#facc15',window:'#020617'}
   ];
   const TRAIN_BY_ID = Object.fromEntries(TRAIN_SKINS.map(x=>[x.id,x]));
 
@@ -478,10 +481,12 @@
   let obstacles = [];
   let bonuses = [];
   let particles = [];
+  const dronePhrases = ['ну что, погнали 😎', 'сапсан на стиле', 'свиньи, держимся!', 'кто тут главный?', 'полет нормальный 🚁', 'не зевай, брат!', 'ща будет движ'];
+  let droneReactionTimer = 0;
   let drones = [
-    { xRatio: 0.22, phase: 0, text: 'коч братан' },
-    { xRatio: 0.48, phase: 2.1, text: 'коч братан' },
-    { xRatio: 0.74, phase: 4.2, text: 'держись бро' }
+    { xRatio: 0.22, phase: 0, text: 'полет нормальный', chatter: 2.5 },
+    { xRatio: 0.48, phase: 2.1, text: 'держись бро', chatter: 4.0 },
+    { xRatio: 0.74, phase: 4.2, text: 'все под контролем', chatter: 3.2 }
   ];
 
   let nextObstacleTimer = 2.0;
@@ -539,6 +544,8 @@
     if (!reasonText) reasonText = 'ГОЛДА!';
     if (!pig.alive) return;
     pig.alive = false;
+    droneReactionTimer = 2.8;
+    drones.forEach(function(d) { d.text = 'коч братан(('; });
     const startX = pigX(pig), startY = roofY() - 9 - jumpLift();
     flyingPigs.push({
       x: startX,
@@ -659,6 +666,17 @@
   const screen = document.getElementById('screen');
   function show(html) { screen.innerHTML = html; screen.classList.add('show'); setDuck(false); setGrip(false); }
   function btn(act, text, cls, off) { return '<button data-act="' + act + '" class="' + (cls || '') + '"' + (off ? ' disabled' : '') + '>' + text + '</button>'; }
+  const RARITY_STYLE = {
+    'редкая': { color:'#e5e7eb', bg:'rgba(156,163,175,.18)', border:'#d1d5db' },
+    'необычная': { color:'#39f56b', bg:'rgba(34,197,94,.16)', border:'#22c55e' },
+    'эпическая': { color:'#38a5ff', bg:'rgba(14,165,233,.17)', border:'#0ea5e9' },
+    'легендарная': { color:'#d946ef', bg:'rgba(168,85,247,.18)', border:'#a855f7' },
+    'супермего': { color:'#fbbf24', bg:'rgba(245,158,11,.18)', border:'#f59e0b' }
+  };
+  function rarityTag(rarity) {
+    const s = RARITY_STYLE[rarity] || RARITY_STYLE['редкая'];
+    return '<span style="display:inline-block;color:'+s.color+';background:'+s.bg+';border:1px solid '+s.border+';border-radius:7px;padding:2px 7px;font-weight:900;text-shadow:0 0 9px '+s.color+'">'+rarity+'</span>';
+  }
   function startGame() { initPigs(); started = true; mode = 'play'; screen.classList.remove('show'); }
   let backTo = 'menu', resumeMode = 'play';
   function showMenu() {
@@ -688,7 +706,7 @@
     let h = '<h1>Магазин свинок</h1><p>🪙 ' + save.coins + ' · 20 монет за каждые ' + KM_PER_COIN + ' км</p>';
     SKINS.forEach(function(k) {
       const own = save.owned.includes(k.id), price = SKIN_PRICE[k.id];
-      h += btn('skin:' + k.id, '🐷 ' + k.label + ' · ' + (RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), '', !own && save.coins < price);
+      h += btn('skin:' + k.id, '🐷 ' + k.label + ' · ' + rarityTag(RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), '', !own && save.coins < price);
     });
     show(h + btn('roulette','🎰 Рулетка') + btn('gym','💪 Зал') + btn('trains','🚆 Поезда') + btn('back','Назад','main'));
   }
@@ -700,7 +718,7 @@
   }
   function showTrains() {
     let h='<h1>🚆 Поезда</h1><p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
-    TRAIN_SKINS.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+t.rarity+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки'), '', !own); });
+    TRAIN_SKINS.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+rarityTag(t.rarity)+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки'), '', !own); });
     show(h+btn('roulette','🎰 Рулетка')+btn('back','Назад','main'));
   }
   function pickWeighted(items) {
@@ -725,7 +743,7 @@
     const freeText=wait ? 'Бесплатный прокрут через '+hours+' ч '+mins+' мин' : 'Бесплатный прокрут доступен!';
     show('<h1>🎰 Рулетка</h1><p>🪙 '+save.coins+'</p><p>'+freeText+'</p>'+
       (message?'<p style="color:#fbbf24;font-weight:bold">'+message+'</p>':'')+
-      '<p style="font-size:12px">Шансы редкости: редкая 42% · необычная 30% · эпическая 18% · легендарная 8% · супермего 2%</p>'+
+      '<p style="font-size:12px;line-height:2">Шансы редкости: '+rarityTag('редкая')+' 42% · '+rarityTag('необычная')+' 30% · '+rarityTag('эпическая')+' 18% · '+rarityTag('легендарная')+' 8% · '+rarityTag('супермего')+' 2%</p>'+
       btn('spin-free','🎁 Бесплатно', 'main', !!wait)+btn('spin-paid','Прокрут за 450 🪙','',save.coins<450)+btn('ad-reward','📺 Получить +45 за рекламу','')+btn('back','Назад','main'));
   }
   function doSpin(free) {
@@ -846,7 +864,23 @@
 
   let lastTime = performance.now();
 
+  function updateDroneChatter(dt) {
+    if (droneReactionTimer > 0) {
+      droneReactionTimer = Math.max(0, droneReactionTimer - dt);
+      if (droneReactionTimer === 0) drones.forEach(function(d) { d.chatter = 0.2 + Math.random() * 1.2; });
+      return;
+    }
+    drones.forEach(function(d) {
+      d.chatter -= dt;
+      if (d.chatter <= 0) {
+        d.text = dronePhrases[Math.floor(Math.random() * dronePhrases.length)];
+        d.chatter = 2.8 + Math.random() * 3.8;
+      }
+    });
+  }
+
   function update(dt) {
+    updateDroneChatter(dt);
     if (mode === 'escape') { updateEscape(dt); return; }
     if (slowmoCooldown > 0) {
       slowmoCooldown = Math.max(0, slowmoCooldown - dt);
@@ -983,7 +1017,7 @@
           const jumpRemainingAtCrossing = Math.min(jumpDur, jumpTimer + effDt * (1 - crossing));
           const liftAtCrossing = jumpRemainingAtCrossing > 0
             ? Math.min(1, Math.sin(Math.PI * jumpRemainingAtCrossing / jumpDur) * 2.5) * JUMP_MAX : 0;
-          const avoided = isJumpType(obs.type) ? liftAtCrossing >= JUMP_CLEAR : isDucking;
+          const avoided = isJumpType(obs.type) ? liftAtCrossing >= JUMP_CLEAR : (isDuckType(obs.type) && duckHeld && !tired);
           if (avoided) return;
           obs.hit[p.slot] = true;
           if (mode === 'boss') hurt(p, 35); else ejectPig(p, 'ГОЛДА!');
@@ -1066,7 +1100,7 @@
       const ob = escapeRun.obstacles[i], prev = ob.x;
       ob.x -= escapeRun.speed * dt;
       if (!ob.hit && prev >= W * 0.29 && ob.x <= W * 0.29 + 24) {
-        const needsJump = ['crate', 'hurdle', 'puddle', 'spikes', 'barrel'].includes(ob.type);
+        const needsJump = ob.type !== 'gate';
         const lift = jumpTimer > 0 ? Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5 * JUMP_MAX : 0;
         const avoided = needsJump ? lift >= JUMP_CLEAR : isDucking;
         if (!avoided) {
@@ -1331,20 +1365,36 @@
 
   function renderEscape() {
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#172554'); sky.addColorStop(1, '#312e81');
+    sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.48, '#1e3a8a'); sky.addColorStop(1, '#7c3aed');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-    // Город вдали и обочина.
+    // Дальний горизонт, силуэты домов, трубы и огни города.
+    const horizon = H * 0.53;
     ctx.fillStyle = '#111827';
-    for (let i = 0; i < 9; i++) {
-      const x = ((i * 137 - escapeRun.distance * 2) % (W + 140) + W + 140) % (W + 140) - 70;
-      ctx.fillRect(x, H * 0.34, 48, H * 0.28);
-      ctx.fillStyle = '#fbbf24'; ctx.fillRect(x + 9, H * 0.4, 5, 8); ctx.fillStyle = '#111827';
+    for (let i = 0; i < 12; i++) {
+      const x = ((i * 113 - escapeRun.distance * 1.15) % (W + 130) + W + 130) % (W + 130) - 65;
+      const bh = H * (0.13 + (i % 4) * 0.035);
+      ctx.fillRect(x, horizon - bh, 54 + (i % 3) * 9, bh);
+      ctx.fillStyle = '#fbbf24';
+      for (let wy = horizon - bh + 10; wy < horizon - 7; wy += 16) {
+        ctx.fillRect(x + 9, wy, 5, 6); ctx.fillRect(x + 27, wy, 5, 6);
+      }
+      ctx.fillStyle = '#111827';
+      if (i % 3 === 0) { ctx.fillRect(x + 42, horizon - bh - 20, 5, 20); }
+    }
+    // Фоновые фонари и линии перспективы.
+    for (let i = 0; i < 5; i++) {
+      const lx = ((i * 170 - escapeRun.distance * 0.8) % (W + 100) + W + 100) % (W + 100) - 50;
+      ctx.strokeStyle = 'rgba(226,232,240,0.35)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(lx, horizon - 42); ctx.lineTo(lx, horizon + 4); ctx.stroke();
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(lx, horizon - 44, 5, 0, Math.PI * 2); ctx.fill();
     }
     const roadY = H * 0.58;
-    ctx.fillStyle = '#374151'; ctx.fillRect(0, roadY, W, H - roadY);
-    ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, roadY, W, 5);
+    ctx.fillStyle = '#1f2937'; ctx.fillRect(0, roadY, W, H - roadY);
+    ctx.fillStyle = '#64748b'; ctx.fillRect(0, roadY, W, 5);
     ctx.fillStyle = '#facc15';
     for (let x = -((escapeRun.distance * 5) % 90); x < W; x += 90) ctx.fillRect(x, H * 0.82, 48, 5);
+    ctx.fillStyle = 'rgba(148,163,184,0.25)';
+    ctx.fillRect(0, H * 0.93, W, 3);
     // Машина преследует стадо.
     const carX = W * 0.045, carY = H * 0.69 + Math.sin(escapeRun.carPulse) * 2;
     ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.roundRect(carX, carY, W * 0.19, H * 0.12, 12); ctx.fill();
@@ -1363,6 +1413,7 @@
     // Препятствия.
     escapeRun.obstacles.forEach(ob => {
       const x = ob.x, y = roadY + H * 0.16;
+      ctx.save(); ctx.translate(x, y); ctx.scale(1.45, 1.45); ctx.translate(-x, -y);
       if (ob.type === 'crate' || ob.type === 'barrel') {
         ctx.fillStyle = ob.type === 'crate' ? '#92400e' : '#b45309';
         ctx.beginPath(); ctx.roundRect(x - 20, y - 25, 40, 28, ob.type === 'barrel' ? 12 : 3); ctx.fill();
@@ -1378,6 +1429,7 @@
       } else if (ob.type === 'spikes') {
         ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(x - 30, y); ctx.lineTo(x - 20, y - 20); ctx.lineTo(x - 10, y); ctx.lineTo(x, y - 20); ctx.lineTo(x + 10, y); ctx.lineTo(x + 20, y - 20); ctx.lineTo(x + 30, y); ctx.fill();
       }
+      ctx.restore();
     });
     ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
     ctx.fillText('Пробег: ' + fmt(escapeRun.distance) + ' м', 12, 24);
@@ -1520,7 +1572,16 @@
     ctx.fillStyle = trainStyle.stripe; ctx.fillRect(trainX, trainY - 14, trainW, 4);
     ctx.fillStyle = trainStyle.dark; ctx.fillRect(trainX, trainY - 10, trainW, 10);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'left';
-    for (let wx = trainX + 10; wx < flatEnd - 50; wx += 132) ctx.fillText(save.trainSkin==='metro'?'МЕТРО':save.trainSkin==='cargo'?'ГРУЗ': 'САПСАН', wx, trainY - 2.5);
+    for (let wx = trainX + 10; wx < flatEnd - 50; wx += 132) ctx.fillText(save.trainSkin==='metro'?'МЕТРО':save.trainSkin==='cargo'?'ГРУЗ':save.trainSkin==='tsc'?'ТЦК':'САПСАН', wx, trainY - 2.5);
+    if (save.trainSkin === 'tsc') {
+      // Флаг: жёлтая полоса сверху, синяя снизу.
+      const fx = trainX + 20, fy = roof + 25;
+      ctx.fillStyle = '#facc15'; ctx.fillRect(fx, fy, 25, 6);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(fx, fy + 6, 25, 6);
+      ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 0.8; ctx.strokeRect(fx, fy, 25, 12);
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('ТЦК', trainX + trainW * 0.55, roof + 34);
+    }
     ctx.restore();
     ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; bodyPath(); ctx.stroke();
 
@@ -1677,9 +1738,10 @@
       const dx = W * d.xRatio;
       const dy = H * 0.24 + Math.sin(performance.now() * 0.003 + d.phase) * 7;
 
+      const bubbleW = Math.max(88, Math.min(154, ctx.measureText(d.text).width + 18));
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.roundRect(dx - 44, dy + 16, 88, 22, 11);
+      ctx.roundRect(dx - bubbleW / 2, dy + 16, bubbleW, 22, 11);
       ctx.fill();
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 11px sans-serif';

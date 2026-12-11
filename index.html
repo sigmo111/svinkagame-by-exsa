@@ -280,23 +280,6 @@
   </div>
 
   <div class="controls">
-    <div class="sliders-row">
-      <div class="slider-box">
-        <div class="slider-head">
-          <span>Тяга Сапсана</span>
-          <span id="thrustLabel">60%</span>
-        </div>
-        <input type="range" id="thrustSlider" min="20" max="100" value="60">
-      </div>
-      <div class="slider-box">
-        <div class="slider-head">
-          <span>Сила хватки</span>
-          <span id="gripLabel">65%</span>
-        </div>
-        <input type="range" id="gripSlider" min="10" max="100" value="65">
-      </div>
-    </div>
-
     <div class="actions-row">
       <button class="action-btn btn-duck" id="duckBtn">
         <span>🦆 ПРИГНУТЬСЯ</span>
@@ -411,7 +394,8 @@
     { id: 'astro', label: 'Космонавт' },
     { id: 'ninja', label: 'Ниндзя' },
     { id: 'pirate', label: 'Пират' },
-    { id: 'headphones', label: 'Диджей' }
+    { id: 'headphones', label: 'Диджей' },
+    { id: 'cat', label: 'Кошка 🐱' }
   ];
   let save = { coins: 0, owned: ['classic'], skin: 'classic', grip: 0, dmg: 0, hp: 0 };
   try { Object.assign(save, JSON.parse(localStorage.getItem('sapsan_save') || '{}')); } catch (e) {}
@@ -427,12 +411,15 @@
   const fmt = n => Math.floor(n).toLocaleString('ru-RU');
   let obsV = 400, jumpDur = 0.7;
   const gap = () => W * 0.068, pigScale = () => Math.min(1.25, gap() / 30);
-  const OBS_TYPES = ['beam', 'low', 'pole', 'sign'], OBS_HALF = { beam: 24, low: 24, pole: 13, sign: 15 };
-  const isJumpType = t => t === 'low' || t === 'sign';
-  const TRAIN_H = 44, JUMP_MAX = 48, JUMP_CLEAR = 22;
+  const OBS_TYPES = ['beam', 'low', 'pole', 'sign', 'crate', 'hurdle', 'gate', 'puddle'], OBS_HALF = {
+    beam: 26, low: 30, pole: 28, sign: 18, crate: 25, hurdle: 32, gate: 30, puddle: 34
+  };
+  // Препятствия на крыше требуют прыжка; нависающие конструкции — пригнуться.
+  const isJumpType = t => ['low', 'sign', 'pole', 'crate', 'hurdle', 'puddle'].includes(t);
+  const TRAIN_H = 44, JUMP_MAX = 48, JUMP_CLEAR = 30;
   const roofY = () => H * 0.76 - 4 - TRAIN_H;
   function jumpLift() { return jumpTimer > 0 ? Math.min(1, Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5) * JUMP_MAX : 0; }
-  const SKIN_PRICE = { classic: 0, headphones: 100, pirate: 150, ninja: 200, cyber: 300, astro: 450, crown: 600 };
+  const SKIN_PRICE = { classic: 0, headphones: 100, pirate: 150, ninja: 200, cyber: 300, astro: 450, crown: 600, cat: 800 };
   const UPGRADES = {
     grip: { name: 'Крепкие копытца (+5 хватки)', prices: [150, 350, 700] },
     dmg: { name: 'Заточка (+25% урона боссу)', prices: [200, 450, 900] },
@@ -447,8 +434,8 @@
   let bestDistance = Number(localStorage.getItem('sapsan_best_km') || 0);
   document.getElementById('bestVal').textContent = fmt(bestDistance) + ' км';
 
-  let thrust = 60;
-  let baseGrip = 65;
+  let thrust = 55;
+  const BASE_GRIP = 85;
   let isDucking = false;
   let isGripping = false;
   let boostTimer = 0;
@@ -537,8 +524,6 @@
     haptic('error');
   }
 
-  const thrustSlider = document.getElementById('thrustSlider');
-  const gripSlider = document.getElementById('gripSlider');
   const duckBtn = document.getElementById('duckBtn');
   const gripBtn = document.getElementById('gripBtn');
   const slowBtn = document.getElementById('slowBtn');
@@ -548,16 +533,6 @@
   const restartBtn = document.getElementById('restartBtn');
   const skinBtn = document.getElementById('skinBtn');
   const soundBtn = document.getElementById('soundBtn');
-
-  thrustSlider.addEventListener('input', function(e) {
-    thrust = Number(e.target.value);
-    document.getElementById('thrustLabel').textContent = thrust + '%';
-  });
-
-  gripSlider.addEventListener('input', function(e) {
-    baseGrip = Number(e.target.value);
-    document.getElementById('gripLabel').textContent = baseGrip + '%';
-  });
 
   let duckHeld = false;
   function setDuck(state) {
@@ -577,7 +552,7 @@
   function jump() {
     if (jumpTimer > 0 || (mode !== 'play' && mode !== 'boss')) return;
     setDuck(false);
-    jumpDur = Math.max(0.7, Math.min(2.2, gap() * 9 / Math.max(1, obsV) + 0.35));
+    jumpDur = Math.max(0.7, Math.min(2.2, gap() * 9 / Math.max(1, obsV) + 0.45));
     jumpTimer = jumpDur;
     sfx.duck(); haptic('light');
   }
@@ -796,7 +771,8 @@
     const loc = LOCATIONS[(level - 1) % LOCATIONS.length];
     document.getElementById('locBanner').textContent = 'Ур. ' + level + ' • ' + loc.name;
 
-    const speedMultiplier = 1 + (Math.min(level, MAX_HARD_LEVEL) - 1) * 0.14 + (boostTimer > 0 ? 0.75 : 0);
+    thrust = Math.min(100, 55 + distance / 5000);
+    const speedMultiplier = 1 + (boostTimer > 0 ? 0.75 : 0);
     const currentSpeed = mode === 'boss' ? 0 : (thrust * 4.2) * speedMultiplier;
     const aliveCount = pigs.filter(function(p) { return p.alive; }).length;
 
@@ -828,8 +804,8 @@
       spawnParticles(W * 0.15 + Math.random() * W * 0.55, H * 0.76, boostTimer > 0 ? '#38bdf8' : '#facc15', 1, 0.7);
     }
 
-    const effectiveGrip = Math.min(130, baseGrip + save.grip * 5 + (isGripping ? 42 : 0) + (shieldTimer > 0 ? 100 : 0));
-    const windForce = mode === 'boss' ? 0 : (thrust * 0.85) + (Math.min(level, MAX_HARD_LEVEL) - 1) * 6 + (boostTimer > 0 ? 28 : 0);
+    const effectiveGrip = Math.min(130, BASE_GRIP + save.grip * 5 + (isGripping ? 42 : 0) + (shieldTimer > 0 ? 100 : 0));
+    const windForce = mode === 'boss' ? 0 : (thrust * 0.85) + (boostTimer > 0 ? 28 : 0);
 
     pigs.forEach(function(pig) {
       if (!pig.alive) return;
@@ -882,13 +858,21 @@
       obs.x -= obsSpeed * effDt;
       // У каждой свинки свой хитбокс: препятствие задевает только тех, над кем проехало,
       // пока игрок не успел пригнуться/прыгнуть. Каждая свинка получает удар не больше одного раза.
-      const dodged = isJumpType(obs.type) ? jumpLift() >= JUMP_CLEAR : isDucking;
-      if (!dodged && shieldTimer <= 0) {
-        const reach = OBS_HALF[obs.type] + 10 * pigScale();
+      if (shieldTimer <= 0) {
+        const reach = OBS_HALF[obs.type] + 15 * pigScale();
         pigs.forEach(function(p) {
           if (!p.alive || obs.hit[p.slot]) return;
           const px = pigX(p);
-          if (px < obs.x - reach || px > prevX + reach) return;
+          // Проверяем пересечение за весь кадр, а не только положение препятствия
+          // после перемещения. Это особенно важно в слоу-мо и на высокой скорости.
+          if (px < Math.min(obs.x, prevX) - reach || px > Math.max(obs.x, prevX) + reach) return;
+          const span = prevX - obs.x;
+          const crossing = span > 0 ? Math.max(0, Math.min(1, (prevX - px) / span)) : 1;
+          const jumpRemainingAtCrossing = Math.min(jumpDur, jumpTimer + effDt * (1 - crossing));
+          const liftAtCrossing = jumpRemainingAtCrossing > 0
+            ? Math.min(1, Math.sin(Math.PI * jumpRemainingAtCrossing / jumpDur) * 2.5) * JUMP_MAX : 0;
+          const avoided = isJumpType(obs.type) ? liftAtCrossing >= JUMP_CLEAR : isDucking;
+          if (avoided) return;
           obs.hit[p.slot] = true;
           if (mode === 'boss') hurt(p, 35); else ejectPig(p, 'ГОЛДА!');
         });
@@ -1125,6 +1109,23 @@
       ctx.beginPath();
       ctx.arc(8, -4, 2.5, 0, Math.PI * 2);
       ctx.fill();
+    } else if (skin === 'cat') {
+      // Кошачьи ушки, мордочка и усы поверх базовой свинки.
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(-2, -8); ctx.lineTo(0, -19); ctx.lineTo(8, -9);
+      ctx.moveTo(7, -9); ctx.lineTo(17, -19); ctx.lineTo(18, -5);
+      ctx.fill();
+      ctx.fillStyle = '#fda4af';
+      ctx.beginPath();
+      ctx.moveTo(1, -10); ctx.lineTo(2, -16); ctx.lineTo(6, -10);
+      ctx.moveTo(11, -10); ctx.lineTo(16, -16); ctx.lineTo(16, -8);
+      ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(17, 0); ctx.lineTo(25, -2); ctx.moveTo(17, 2); ctx.lineTo(25, 4);
+      ctx.moveTo(10, 0); ctx.lineTo(3, -2); ctx.moveTo(10, 2); ctx.lineTo(3, 4);
+      ctx.stroke();
     } else if (skin === 'headphones') {
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2;
@@ -1340,8 +1341,31 @@
         ctx.beginPath(); ctx.ellipse(x - 22, roofL - 6.5, 3, 5.5, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(x - 14, roofL - 9); ctx.lineTo(x + 8, roofL - 9); ctx.moveTo(x - 8, roofL - 4); ctx.lineTo(x + 16, roofL - 4); ctx.stroke();
+      } else if (t === 'crate') {
+        // Ящик на крыше — перепрыгнуть.
+        ctx.fillStyle = '#92400e'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2;
+        ctx.fillRect(x - 20, roofL - 24, 40, 24); ctx.strokeRect(x - 20, roofL - 24, 40, 24);
+        ctx.strokeStyle = '#d6a15f'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x - 17, roofL - 21); ctx.lineTo(x + 17, roofL - 3);
+        ctx.moveTo(x + 17, roofL - 21); ctx.lineTo(x - 17, roofL - 3); ctx.stroke();
+      } else if (t === 'hurdle') {
+        // Спортивный барьер — перепрыгнуть.
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(x - 28, roofL - 20, 56, 8);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x - 25, roofL - 12, 5, 12); ctx.fillRect(x + 20, roofL - 12, 5, 12);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(x - 24, roofL - 19, 10, 6); ctx.fillRect(x + 8, roofL - 19, 10, 6);
+      } else if (t === 'puddle') {
+        // Электрическая лужа — перепрыгнуть.
+        ctx.fillStyle = 'rgba(34,211,238,.75)';
+        ctx.beginPath(); ctx.ellipse(x, roofL - 3, 32, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 8, roofL - 12); ctx.lineTo(x - 2, roofL - 5); ctx.lineTo(x + 4, roofL - 14); ctx.lineTo(x + 10, roofL - 5); ctx.stroke();
+      } else if (t === 'gate') {
+        // Низкая арка — пригнуться.
+        ctx.fillStyle = '#64748b'; ctx.fillRect(x - 30, roofL - 30, 8, 30); ctx.fillRect(x + 22, roofL - 30, 8, 30);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(x - 30, roofL - 30, 60, 9);
+        ctx.fillStyle = '#111827'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('НИЗКО', x, roofL - 23);
       } else if (t === 'pole') {
-        // столб с перекладиной и проводами: нужно ПРИГНУТЬСЯ
+        // высокий столб с перекладиной: нужно ПРЫГНУТЬ
         const bot = roofL - 14, bh = 12;
         ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.5;
         [-24, 24].forEach(function(dx) { ctx.beginPath(); ctx.moveTo(x + dx, bot - bh - 4); ctx.lineTo(x + dx * 2.2, 0); ctx.stroke(); });

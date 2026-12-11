@@ -411,7 +411,7 @@
   let skinIdx = Math.max(0, SKINS.findIndex(k => k.id === save.skin));
 
   // Экономика и баланс — менять здесь
-  const KM_PER_COIN = 10000, BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
+  const KM_PER_COIN = 6000, BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
   const KM_PER_LEVEL = 50000, MAX_HARD_LEVEL = 5;
   const fmt = n => Math.floor(n).toLocaleString('ru-RU');
   let obsV = 400, jumpDur = 0.7;
@@ -680,7 +680,7 @@
   }
   // ===== Таблица лидеров =====
   // Пусто = тот же сервер, что отдаёт эту страницу (server.js). Если игра лежит на другом хосте: 'https://твой-сервер.com'
-  const API_BASE = '';
+  const API_BASE = 'https://sapsan-game-api.nzabolotnev351.workers.dev';
   const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   let lastSubmitted = 0, topToken = 0;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -717,9 +717,9 @@
       .then(function(list) {
         if (token !== topToken || mode !== 'menu') return;
         let h = '<h1>🏆 Лидеры</h1><div class="lb-list">';
-        list.forEach(function(r, i) { h += lbRow(r, i + 1, r.id === myId); });
+        list.forEach(function(r, i) { h += lbRow(r, i + 1, myId != null && String(r.id) === String(myId)); });
         if (!list.length) h += '<p>Пока никого нет. Стань первым!</p>';
-        if (myId != null && !list.some(function(r) { return r.id === myId; })) h += lbRow(meRow, '—', true);
+        if (myId != null && !list.some(function(r) { return String(r.id) === String(myId); })) h += lbRow(meRow, '—', true);
         h += '</div>';
         if (!tg || !tg.initData) h += '<p style="font-size:12px;color:#94a3b8">Открой игру в Telegram, чтобы попасть в таблицу</p>';
         show(h + btn('back', 'Назад', 'main'));
@@ -799,7 +799,7 @@
 
     thrust = Math.min(100, 55 + distance / 5000);
     const speedMultiplier = 1 + (boostTimer > 0 ? 0.75 : 0);
-    const currentSpeed = mode === 'boss' ? 0 : (thrust * 4.2) * speedMultiplier;
+    const currentSpeed = mode === 'boss' ? 0 : (thrust * 3.0) * speedMultiplier;
     const aliveCount = pigs.filter(function(p) { return p.alive; }).length;
 
     if (aliveCount > 0 && mode === 'play') {

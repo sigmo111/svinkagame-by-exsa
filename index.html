@@ -555,7 +555,7 @@
   ];
 
   const UPGRADES = {
-    grip: { name: 'Крепкие копытца (+5 хватки)', prices: [150, 350, 700] },
+    grip: { name: 'Крепкие копытца (хватка на поворотах)', prices: [150, 350, 700] },
     dmg: { name: 'Заточка (+25% урона боссу)', prices: [200, 450, 900] },
     hp: { name: 'Сало-броня (+25 здоровья)', prices: [200, 450, 900] },
     luck: { name: 'Золотой нюх (+10% монет)', prices: [250, 500, 900] },
@@ -1009,7 +1009,7 @@ function allItems() {
   }
   function showGym() {
     const defs = [
-      ['grip','💪 Крепкие копытца','Меньше риска потерять свинок на поворотах'],
+      ['grip','💪 Крепкие копытца','Если держаться на повороте: риск 10% без прокачки, 0% на максимуме'],
       ['luck','🍀 Золотой нюх','+10% монет за каждый уровень (поезд, побег, боссы, бонусы)'],
       ['boostlvl','⚡ Реактивные копытца','Ускорение длится дольше: +0.5 с в поезде и +1 с в побеге за уровень'],
       ['dmg','🗡️ Заточка','+25% урона боссу за каждый уровень'],
@@ -1638,16 +1638,24 @@ function dailyInfo() {
   }
   function pigX(p) { return W * 0.09 + p.slot * gap(); }
 
+  function loseOnTurn(count) {
+    const alive = pigs.filter(p => p.alive);
+    alive.sort(() => Math.random() - 0.5).slice(0, count).forEach(p => ejectPig(p, 'УЛЕТЕЛ!'));
+  }
+
   function updateTurn(dt) {
     if (turning > 0) {
-      // Риск потери проверяется только один раз за поворот:
-      // без прокачанной хватки — 10% на потерю 1–2 свинок.
-      if (!turnLossResolved) {
-        turnLossResolved = true;
-        if ((Number(save.grip) || 0) === 0 && !isGripping && shieldTimer <= 0 && Math.random() < 0.10) {
-          const alive = pigs.filter(p => p.alive);
-          const count = Math.min(alive.length, Math.random() < 0.5 ? 1 : 2);
-          alive.sort(() => Math.random() - 0.5).slice(0, count).forEach(p => ejectPig(p, 'УЛЕТЕЛ!'));
+      // Не держишься — свинки улетают всегда (0.5 сек на реакцию).
+      // Держишься — небольшой шанс потери: 10% без прокачки, 0% при полной.
+      if (!turnLossResolved && turning <= 1.7 && shieldTimer <= 0) {
+        if (!isGripping) {
+          turnLossResolved = true;
+          loseOnTurn(pigs.length); // не держишься — улетают все
+        } else if (turning <= 0.3) {
+          turnLossResolved = true;
+          const max = UPGRADES.grip.prices.length;
+          const chance = 0.10 * (1 - Math.min(save.grip, max) / max);
+          if (Math.random() < chance) loseOnTurn(Math.random() < 0.5 ? 1 : 2);
         }
       }
       turning = Math.max(0, turning - dt);

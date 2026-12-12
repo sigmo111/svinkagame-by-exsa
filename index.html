@@ -430,6 +430,17 @@
   save.trainSkin = save.trainSkin || 'sapsan';
   save.freeSpinAt = Number(save.freeSpinAt) || 0;
   save.adShieldReady = save.adShieldReady === true;
+  save.pity = Number(save.pity) || 0;
+  save.streak = Number(save.streak) || 0;
+  save.lastLogin = typeof save.lastLogin === 'string' ? save.lastLogin : '';
+  save.newItems = Array.isArray(save.newItems) ? save.newItems : [];
+  save.carOwned = Array.isArray(save.carOwned) ? save.carOwned : ['car_red'];
+  if (!save.carOwned.includes('car_red')) save.carOwned.push('car_red');
+  save.carSkin = save.carSkin || 'car_red';
+  save.stats = (save.stats && typeof save.stats === 'object') ? save.stats : {};
+  save.ach = (save.ach && typeof save.ach === 'object') ? save.ach : {};
+  save.quests = (save.quests && typeof save.quests === 'object') ? save.quests : null;
+  ['grip','dmg','hp','luck','boostlvl'].forEach(function(k) { save[k] = Number(save[k]) || 0; });
   function persist() {
     try { localStorage.setItem('sapsan_save', JSON.stringify(save)); } catch (e) {}
     document.getElementById('menuBtn').textContent = '☰ 🪙 ' + save.coins;
@@ -437,7 +448,11 @@
   let skinIdx = Math.max(0, SKINS.findIndex(k => k.id === save.skin));
 
   // Экономика и баланс — менять здесь
-  const KM_PER_COIN = 20000, COINS_PER_MILESTONE = 25, BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
+  // Экономика за дистанцию: чем дальше, тем дороже каждый отрезок
+  const TRAIN_STEP_KM = 10000, TRAIN_BASE = 5, TRAIN_GROW_KM = 250000, TRAIN_GROW = 1, TRAIN_MAX = 10;
+  const BIG_STEP_KM = 500000, BIG_BONUS = 50;
+  const CAR_STEP_M = 100, CAR_BASE = 2, CAR_GROW_M = 1000, CAR_GROW = 1, CAR_MAX = 4;
+  const BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
   const KM_PER_LEVEL = 50000, MAX_HARD_LEVEL = 5;
   const fmt = n => Math.floor(n).toLocaleString('ru-RU');
   let obsV = 400, jumpDur = 0.7;
@@ -462,6 +477,10 @@
     { id:'legendary', label:'Легендарная', chance:8, rarity:'легендарная' },
     { id:'super', label:'Супермего', chance:2, rarity:'супермего' }
   ];
+  const DUP_REFUND = { 'редкая':60, 'необычная':120, 'эпическая':200, 'легендарная':350, 'супермего':600 };
+  const PITY_LIMIT = 30;
+  const DAILY_REWARD = [25, 40, 60, 80, 100, 130, 200];
+  const DEAL_DISCOUNT = 0.3;
   const TRAIN_SKINS = [
     {id:'sapsan',label:'Сапсан',rarity:'редкая',color:'#e2e8f0',dark:'#1e3a8a',stripe:'#dc2626',window:'#0f172a'},
     {id:'metro',label:'Старый вагон метро',rarity:'необычная',color:'#64748b',dark:'#334155',stripe:'#facc15',window:'#111827'},
@@ -472,11 +491,75 @@
     {id:'tsc',label:'Чёрный Сапсан ТЦК',rarity:'легендарная',color:'#171717',dark:'#050505',stripe:'#facc15',window:'#020617'}
   ];
   const TRAIN_BY_ID = Object.fromEntries(TRAIN_SKINS.map(x=>[x.id,x]));
+  const CAR_SKINS = [
+    {id:'car_red',label:'Красная машина',rarity:'обычная',body:'#991b1b',roof:'#dc2626',fx:''},
+    {id:'car_taxi',label:'Такси',rarity:'редкая',body:'#ca8a04',roof:'#facc15',fx:'taxi'},
+    {id:'car_green',label:'Зелёный седан',rarity:'редкая',body:'#166534',roof:'#16a34a',fx:''},
+    {id:'car_police',label:'Полицейская',rarity:'необычная',body:'#1e3a8a',roof:'#2563eb',fx:'police'},
+    {id:'car_ambulance',label:'Скорая',rarity:'необычная',body:'#e5e7eb',roof:'#f8fafc',glass:'#7dd3fc',fx:'ambulance'},
+    {id:'car_sport',label:'Спорткар',rarity:'эпическая',body:'#c2410c',roof:'#fb923c',fx:'sport'},
+    {id:'car_limo',label:'Лимузин',rarity:'эпическая',body:'#0f766e',roof:'#14b8a6',glass:'#1e293b',fx:'limo'},
+    {id:'car_neon',label:'Неон-гонщик',rarity:'легендарная',body:'#4c1d95',roof:'#7c3aed',glass:'#a5f3fc',accent:'#22d3ee',fx:'neon'},
+    {id:'car_fire',label:'Огненная',rarity:'легендарная',body:'#7f1d1d',roof:'#ea580c',fx:'fire'},
+    {id:'car_ghost',label:'Призрак',rarity:'легендарная',body:'#93c5fd',roof:'#bfdbfe',glass:'#1e3a8a',fx:'ghost'},
+    {id:'car_gold',label:'Золотая',rarity:'супермего',body:'#b45309',roof:'#fbbf24',glass:'#fff7ed',fx:'gold'},
+    {id:'car_armor',label:'Бронемашина',rarity:'супермего',body:'#3f3f46',roof:'#52525b',glass:'#22d3ee',fx:'armor'}
+  ];
+  const CAR_BY_ID = Object.fromEntries(CAR_SKINS.map(x=>[x.id,x]));
+  const BOSS_SKINS = [
+    {id:'boss_red',label:'Красный громила',rarity:'обычная',price:0,body:'#7f1d1d',eye:'#facc15'},
+    {id:'boss_swamp',label:'Болотный',rarity:'редкая',price:200,body:'#3f6212',eye:'#fef08a'},
+    {id:'boss_ice',label:'Ледяной',rarity:'редкая',price:250,body:'#0369a1',eye:'#e0f2fe'},
+    {id:'boss_robot',label:'Робот',rarity:'необычная',price:450,body:'#64748b',eye:'#ef4444',fx:'antenna'},
+    {id:'boss_demon',label:'Демон',rarity:'эпическая',price:800,body:'#581c87',eye:'#f0abfc',fx:'horns'},
+    {id:'boss_lava',label:'Лавовый',rarity:'легендарная',price:1500,body:'#c2410c',eye:'#fef9c3',fx:'horns',glow:'#fb923c'},
+    {id:'boss_king',label:'Золотой король',rarity:'супермего',price:3000,body:'#b45309',eye:'#ffffff',fx:'crown',glow:'#fde047'}
+  ];
+  const BOSS_BY_ID = Object.fromEntries(BOSS_SKINS.map(x=>[x.id,x]));
+  save.bossOwned = Array.isArray(save.bossOwned) ? save.bossOwned : ['boss_red'];
+  if (!BOSS_BY_ID[save.bossSkin]) save.bossSkin = 'boss_red';
+  let skinTab = 'shop';
+  function skinTabs(cur) {
+    skinTab = cur;
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px">' +
+      [['shop','🐷 Свинки'],['trains','🚆 Сапсан'],['cars','🚗 Машины'],['bosses','👹 Босс']].map(t =>
+        '<button data-act="' + t[0] + '" class="' + (t[0] === cur ? 'main' : '') + '" style="width:auto;max-width:none;padding:8px 12px;font-size:13px">' + t[1] + '</button>').join('') + '</div>';
+  }
+  function bossSwatch(b) {
+    const eye = '<i style="width:7px;height:4px;background:' + b.eye + '"></i>';
+    return '<span style="display:inline-flex;gap:4px;justify-content:center;align-items:center;width:24px;height:30px;border-radius:7px;vertical-align:middle;margin-right:6px;background:' + b.body + ';border:1px solid #fff">' + eye + eye + '</span>';
+  }
+  function showBosses(msg) {
+    let h = '<h1>👹 Босс</h1>' + skinTabs('bosses') + '<p>🪙 ' + save.coins + ' · Выбран: ' + BOSS_BY_ID[save.bossSkin].label + '</p>';
+    BOSS_SKINS.forEach(b => {
+      const own = save.bossOwned.includes(b.id);
+      h += btn('boss:' + b.id, bossSwatch(b) + b.label + ' · ' + rarityTag(b.rarity) + ' · ' + (save.bossSkin === b.id ? 'выбран' : own ? 'выбрать' : '🪙 ' + b.price) + (save.newItems.includes('boss:' + b.id) ? newTag() : ''), rarityClass(b.rarity), !own && save.coins < b.price);
+    });
+    show(h + btn('roulette', '🎰 Рулетка') + btn('collection', '📖 Коллекция') + btn('back', 'Назад', 'main'));
+    clearNew('boss');
+  }
+  function pickBoss(id) {
+    const b = BOSS_BY_ID[id];
+    if (!b) return;
+    if (!save.bossOwned.includes(id)) {
+      if (save.coins < b.price) return;
+      save.coins -= b.price; save.bossOwned.push(id);
+    }
+    save.bossSkin = id; persist(); showBosses();
+  }
+  const BONUS_TIME = { x2: 20, magnet: 12 };
+  const QUEST_TIERS = [
+    [ {stat:'jumps',target:20,text:'Прыгни {n} раз',reward:40}, {stat:'bonuses',target:3,text:'Собери {n} бонуса на трассе',reward:40}, {stat:'runs',target:2,text:'Сыграй {n} забега',reward:40}, {stat:'coins',target:60,text:'Заработай {n} монет',reward:40} ],
+    [ {stat:'trainKm',target:200000,text:'Проедь {n} км на поезде',reward:80}, {stat:'escapeM',target:600,text:'Пробеги {n} м в побеге от машины',reward:80}, {stat:'ducks',target:20,text:'Пригнись {n} раз',reward:80}, {stat:'bonuses',target:6,text:'Собери {n} бонусов на трассе',reward:80} ],
+    [ {stat:'coins',target:250,text:'Заработай {n} монет',reward:150}, {stat:'escapeM',target:1500,text:'Пробеги {n} м в побеге от машины',reward:150}, {stat:'trainKm',target:600000,text:'Проедь {n} км на поезде',reward:150}, {stat:'bosses',target:1,text:'Победи босса',reward:150} ]
+  ];
 
   const UPGRADES = {
     grip: { name: 'Крепкие копытца (+5 хватки)', prices: [150, 350, 700] },
     dmg: { name: 'Заточка (+25% урона боссу)', prices: [200, 450, 900] },
-    hp: { name: 'Сало-броня (+25 здоровья)', prices: [200, 450, 900] }
+    hp: { name: 'Сало-броня (+25 здоровья)', prices: [200, 450, 900] },
+    luck: { name: 'Золотой нюх (+10% монет)', prices: [250, 500, 900] },
+    boostlvl: { name: 'Реактивные копытца (ускорение дольше)', prices: [200, 450, 800] }
   };
   let mode = 'menu', started = false, paid = 0, earned = 0, overTimer = 0;
   let jumpTimer = 0, stamina = 2.5, tired = false, boostCd = 0;
@@ -496,6 +579,8 @@
   let slowmoTimer = 0;
   let slowmoCooldown = 0;
   let shieldTimer = 0;
+  let doubleTimer = 0, magnetTimer = 0, wasDucking = false;
+  let floaters = [];
   let shakeTime = 0;
 
   let cityOffset = 0;
@@ -537,6 +622,7 @@
     distance = 0;
     boostTimer = 0;
     shieldTimer = 0;
+    doubleTimer = magnetTimer = 0; floaters = [];
     nextObstacleTimer = 1.35;
     nextBonusTimer = 3.0;
     slowmoTimer = slowmoCooldown = shakeTime = jumpTimer = boostCd = 0;
@@ -620,7 +706,7 @@
     if (stamina <= 0) tired = true;
     setDuck(false);
     jumpDur = Math.max(0.7, Math.min(2.2, gap() * 9 / Math.max(1, obsV) + 0.45));
-    jumpTimer = jumpDur;
+    jumpTimer = jumpDur; track('jumps');
     sfx.duck(); haptic('light');
   }
   function hold(btn, set) {
@@ -663,14 +749,14 @@
   boostBtn.addEventListener('pointerdown', function() {
     if (mode === 'escape') {
       if (escapeRun.boostCooldown > 0 || escapeRun.boostTimer > 0) return;
-      escapeRun.boostTimer = 5; escapeRun.boostCooldown = 120;
+      escapeRun.boostTimer = 5 + (save.boostlvl || 0); escapeRun.boostCooldown = 120;
       shakeTime = 0.45; sfx.boost(); haptic('heavy');
       spawnParticles(W * 0.29, H * 0.72, '#38bdf8', 42, 2.0);
       spawnParticles(W * 0.29, H * 0.72, '#facc15', 22, 1.5);
       return;
     }
     if (boostCd > 0 || mode !== 'play') return;
-    boostCd = 120; boostTimer = 1.5; shakeTime = 0.35; sfx.boost(); haptic('heavy');
+    boostCd = 120; boostTimer = 1.5 + 0.5 * (save.boostlvl || 0); shakeTime = 0.35; sfx.boost(); haptic('heavy');
     spawnParticles(W * 0.1, H * 0.72, '#38bdf8', 30, 1.6);
   });
 
@@ -697,21 +783,22 @@
   restartBtn.addEventListener('click', function() { if (mode === 'escape') startEscape(); else startGame(); haptic('medium'); });
 
   const screen = document.getElementById('screen');
-  function show(html) { screen.innerHTML = html; screen.classList.add('show'); setDuck(false); setGrip(false); }
+  function show(html) { if (!show._keep) cancelSpin(); try { checkAchievements(); } catch (e) {} screen.innerHTML = html; screen.classList.add('show'); setDuck(false); setGrip(false); }
   function btn(act, text, cls, off) { return '<button data-act="' + act + '" class="' + (cls || '') + '"' + (off ? ' disabled' : '') + '>' + text + '</button>'; }
   const RARITY_STYLE = {
     'редкая': { color:'#e5e7eb', bg:'rgba(156,163,175,.18)', border:'#d1d5db' },
     'необычная': { color:'#39f56b', bg:'rgba(34,197,94,.16)', border:'#22c55e' },
     'эпическая': { color:'#38a5ff', bg:'rgba(14,165,233,.17)', border:'#0ea5e9' },
     'легендарная': { color:'#d946ef', bg:'rgba(168,85,247,.18)', border:'#a855f7' },
-    'супермего': { color:'#fbbf24', bg:'rgba(245,158,11,.18)', border:'#f59e0b' }
+    'супермего': { color:'#fbbf24', bg:'rgba(245,158,11,.18)', border:'#f59e0b' },
+    'обычная': { color:'#cbd5e1', bg:'rgba(100,116,139,.18)', border:'#64748b' }
   };
   function rarityClass(rarity) { return ({'редкая':'rarity-rare','необычная':'rarity-unusual','эпическая':'rarity-epic','легендарная':'rarity-legendary','супермего':'rarity-super'})[rarity] || 'rarity-rare'; }
   function rarityTag(rarity) {
     const s = RARITY_STYLE[rarity] || RARITY_STYLE['редкая'];
     return '<span style="display:inline-block;color:'+s.color+';background:'+s.bg+';border:1px solid '+s.border+';border-radius:7px;padding:2px 7px;font-weight:900;text-shadow:0 0 9px '+s.color+'">'+rarity+'</span>';
   }
-  function startGame() { initPigs(); if (save.adShieldReady) { shieldTimer = 10; save.adShieldReady = false; persist(); } started = true; mode = 'play'; gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; screen.classList.remove('show'); }
+  function startGame() { initPigs(); track('runs'); if (save.adShieldReady) { shieldTimer = 10; save.adShieldReady = false; persist(); } started = true; mode = 'play'; gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; screen.classList.remove('show'); }
   let backTo = 'menu', resumeMode = 'play';
   function adRewardPanel() {
     if (save.adShieldReady) {
@@ -722,18 +809,18 @@
   function showMenu() {
     if (mode === 'play' || mode === 'boss' || mode === 'escape') resumeMode = mode;
     mode = 'menu'; backTo = 'menu';
-    show('<h1>Сапсан:<br>Безумие Свинок</h1><p>🪙 ' + save.coins + ' · Рекорд ' + fmt(bestDistance) + ' км</p>' +
+    show('<h1>Сапсан:<br>Безумие Свинок</h1><p>🪙 ' + save.coins + ' · Рекорд ' + fmt(bestDistance) + ' км</p>' + dailyPanel() +
       (started ? btn('resume', 'Продолжить', 'main') : '') +
       btn('start', started ? 'Новая игра: крыша поезда' : '🐷 Игра 1: Побег на поезде', started ? '' : 'main') +
       btn('escape-start', '🚗 Игра 2: Побег от машины', 'main') +
-      btn('top', '🏆 Таблица лидеров') + btn('shop', '🛒 Магазин') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + btn('trains', '🚆 Поезда') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + adRewardPanel());
+      btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + adRewardPanel());
     refreshOnlineCount();
   }
   function startEscape() {
-    initPigs();
+    initPigs(); track('runs');
     mode = 'escape'; started = true;
     escapeRun = { distance: 0, speed: 330, spawn: 1.0, obstacles: [], hit: 0, carPulse: 0, coinsPaid: 0, boostTimer: 0, boostCooldown: 0 };
-    gripBtn.style.display = 'none'; boostBtn.style.display = ''; boostBtn.textContent = '⚡ УСКОРЕНИЕ (5 СЕК)';
+    gripBtn.style.display = 'none'; boostBtn.style.display = ''; boostBtn.textContent = '⚡ УСКОРЕНИЕ (' + (5 + (save.boostlvl || 0)) + ' СЕК)';
     jumpTimer = 0; isDucking = false; setDuck(false); setGrip(false); gripBtn.style.display = 'none';
     document.getElementById('locBanner').textContent = 'ПОБЕГ ОТ МАШИНЫ';
     screen.classList.remove('show');
@@ -741,30 +828,208 @@
   function showEscapeOver() {
     bestEscapeDistance = Math.max(bestEscapeDistance, Math.floor(escapeRun.distance));
     localStorage.setItem('sapsan_best_escape_m', String(bestEscapeDistance));
-    submitScore();
+    submitScore(); persist();
     mode = 'over-screen';
     gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; started = false; backTo = 'escape-over';
     show('<h1>Машина догнала свинок!</h1><p>Пробег: ' + fmt(escapeRun.distance) + ' м<br>Рекорд машинки: ' + fmt(bestEscapeDistance) + ' м<br>Собрано монет: 🪙 ' + earned + '<br>Осталось свинок: ' + pigs.filter(p => p.alive).length + '</p>' +
       btn('escape-start', '🚗 Ещё раз', 'main') + btn('menu', 'В меню'));
   }
-  function showShop() {
-    let h = '<h1>Магазин свинок</h1><p>🪙 ' + save.coins + ' · 25 монет за каждые ' + KM_PER_COIN + ' км</p>';
-    SKINS.forEach(function(k) {
-      const own = save.owned.includes(k.id), price = SKIN_PRICE[k.id];
-      h += btn('skin:' + k.id, '<span class="skin-preview">' + (SKIN_ICON[k.id] || '🐷') + '</span> ' + k.label + ' · ' + rarityTag(RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : '🪙 ' + price), rarityClass(RARITY[k.id] || 'редкая'), !own && save.coins < price);
+  function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function dailyDeal() {
+    const ids = SKINS.map(k => k.id).filter(id => SKIN_PRICE[id] > 0);
+    let h = 0; const key = dayKey();
+    for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+    return ids[h % ids.length];
+  }
+  function skinPrice(id) { return id === dailyDeal() ? Math.round(SKIN_PRICE[id] * (1 - DEAL_DISCOUNT)) : SKIN_PRICE[id]; }
+  function newTag() { return '<span style="display:inline-block;background:#ef4444;color:#fff;border-radius:6px;padding:1px 5px;font-size:10px;font-weight:900;margin-left:4px;vertical-align:middle">NEW</span>'; }
+  function clearNew(type) { const n = save.newItems.filter(x => x.indexOf(type + ':') !== 0); if (n.length !== save.newItems.length) { save.newItems = n; persist(); } }
+function allItems() {
+    const a = [];
+    SKINS.forEach(k => a.push({ type:'pig', id:k.id, label:k.label, rarity:RARITY[k.id] || 'редкая', owned:save.owned.includes(k.id) }));
+    TRAIN_SKINS.forEach(t => a.push({ type:'train', id:t.id, label:t.label, rarity:t.rarity, owned:save.trainOwned.includes(t.id) }));
+    CAR_SKINS.forEach(c => a.push({ type:'car', id:c.id, label:c.label, rarity:c.rarity, owned:save.carOwned.includes(c.id) }));
+    BOSS_SKINS.forEach(b => a.push({ type:'boss', id:b.id, label:b.label, rarity:b.rarity, owned:save.bossOwned.includes(b.id) }));
+    return a;
+  }
+  function carSwatch(c) { return '<span style="display:inline-block;width:30px;height:16px;border-radius:5px;border:1px solid #0f172a;background:linear-gradient(' + c.roof + ' 42%,' + c.body + ' 42%);vertical-align:middle;margin-right:5px"></span>'; }
+  function itemIcon(type, id) {
+    if (type === 'pig') return SKIN_ICON[id] || '🐷';
+    if (type === 'train') return '🚆';
+    if (type === 'boss') return bossSwatch(BOSS_BY_ID[id] || BOSS_SKINS[0]);
+    return carSwatch(CAR_BY_ID[id] || CAR_SKINS[0]);
+  }
+  let _dayCache = { t: 0, k: '' };
+  function todayKey() { const n = Date.now(); if (n - _dayCache.t > 5000) _dayCache = { t: n, k: dayKey() }; return _dayCache.k; }
+  function seedRand(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
+    return function() { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function ensureQuests() {
+    const today = todayKey(), q = save.quests;
+    if (q && q.day === today && Array.isArray(q.list)) return q;
+    const rnd = seedRand('quests' + today), used = {};
+    const list = QUEST_TIERS.map(function(tier) {
+      const pool = tier.filter(x => !used[x.stat]), pick = pool[Math.floor(rnd() * pool.length)];
+      used[pick.stat] = 1;
+      return { stat: pick.stat, target: pick.target, text: pick.text, reward: pick.reward };
     });
-    show(h + btn('roulette','🎰 Рулетка') + btn('gym','💪 Зал') + btn('trains','🚆 Поезда') + btn('back','Назад','main') + adRewardPanel());
+    save.quests = { day: today, list: list, prog: {}, claimed: {}, bonus: false };
+    return save.quests;
+  }
+  function track(stat, n) {
+    n = (n === undefined) ? 1 : n;
+    if (!(n > 0)) return;
+    save.stats[stat] = (save.stats[stat] || 0) + n;
+    const q = ensureQuests(); q.prog[stat] = (q.prog[stat] || 0) + n;
+  }
+  function giveCoins(raw) {
+    let n = Math.round(raw * (1 + 0.1 * (save.luck || 0)));
+    if (doubleTimer > 0 && mode !== 'escape') n *= 2;
+    save.coins += n; earned += n; track('coins', n); persist();
+    return n;
+  }
+  function toast(text) {
+    let el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'toast';
+      el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translate(-50%,-120px);z-index:60;background:#1e293b;border:2px solid #facc15;color:#fff;padding:10px 14px;border-radius:12px;font-weight:800;font-size:13px;transition:transform .35s;max-width:90%;text-align:center;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    requestAnimationFrame(function() { el.style.transform = 'translate(-50%,0)'; });
+    clearTimeout(toast._t); toast._t = setTimeout(function() { el.style.transform = 'translate(-50%,-120px)'; }, 3400);
+  }
+  function itemsOf(rarity) { const a = allItems().filter(x => x.rarity === rarity); return [a.filter(x => x.owned).length, a.length]; }
+  const ACHIEVEMENTS = [
+    { id:'runs10', icon:'🏁', name:'Заядлый бегун', desc:'Сыграй 10 забегов', reward:50, prog:() => [save.stats.runs || 0, 10] },
+    { id:'flawless', icon:'🐷', name:'Ни одной потерянной', desc:'Проедь 300 000 км, не потеряв ни одной свинки', reward:150, prog:() => [save.stats.flawless ? 1 : 0, 1] },
+    { id:'train500k', icon:'🚆', name:'Машинист', desc:'500 000 км за один забег', reward:100, prog:() => [Math.floor(bestDistance), 500000] },
+    { id:'train1m', icon:'🚄', name:'Сапсан-мастер', desc:'1 000 000 км за один забег', reward:200, prog:() => [Math.floor(bestDistance), 1000000] },
+    { id:'escape1000', icon:'🚗', name:'Ушли от погони', desc:'1000 м в побеге от машины', reward:100, prog:() => [Math.floor(bestEscapeDistance), 1000] },
+    { id:'escape3000', icon:'💨', name:'Неуловимые', desc:'3000 м в побеге от машины', reward:250, prog:() => [Math.floor(bestEscapeDistance), 3000] },
+    { id:'boss1', icon:'👹', name:'Победитель босса', desc:'Победи босса', reward:150, prog:() => [save.stats.bosses || 0, 1] },
+    { id:'boss5', icon:'☠️', name:'Гроза боссов', desc:'Победи 5 боссов', reward:300, prog:() => [save.stats.bosses || 0, 5] },
+    { id:'bonus25', icon:'🎁', name:'Собиратель', desc:'Собери 25 бонусов на трассе', reward:80, prog:() => [save.stats.bonuses || 0, 25] },
+    { id:'bonus100', icon:'🧲', name:'Магнат бонусов', desc:'Собери 100 бонусов на трассе', reward:200, prog:() => [save.stats.bonuses || 0, 100] },
+    { id:'coins1000', icon:'🪙', name:'Копилка', desc:'Заработай 1000 монет за всё время', reward:100, prog:() => [save.stats.coins || 0, 1000] },
+    { id:'coins10000', icon:'💰', name:'Свино-миллионер', desc:'Заработай 10 000 монет за всё время', reward:300, prog:() => [save.stats.coins || 0, 10000] },
+    { id:'skins5', icon:'👑', name:'Модник', desc:'Собери 5 скинов свинок', reward:100, prog:() => [save.owned.length, 5] },
+    { id:'half', icon:'📖', name:'Коллекционер', desc:'Собери половину коллекции', reward:150, prog:() => { const a = allItems(); return [a.filter(x => x.owned).length, Math.ceil(a.length / 2)]; } },
+    { id:'legend', icon:'🔮', name:'Легенда', desc:'Открой все легендарные предметы', reward:300, prog:() => itemsOf('легендарная') },
+    { id:'streak7', icon:'📅', name:'Неделя подряд', desc:'Забери ежедневную награду 7 дней подряд', reward:150, prog:() => [save.streak, 7] },
+    { id:'spin10', icon:'🎰', name:'Азартный', desc:'Сделай 10 прокрутов рулетки', reward:80, prog:() => [save.stats.spins || 0, 10] },
+    { id:'spin50', icon:'🎲', name:'Король рулетки', desc:'Сделай 50 прокрутов рулетки', reward:200, prog:() => [save.stats.spins || 0, 50] },
+    { id:'quests10', icon:'📋', name:'Трудяга', desc:'Выполни 10 ежедневных заданий', reward:120, prog:() => [save.stats.questsDone || 0, 10] }
+  ];
+  function checkAchievements() {
+    const got = [];
+    ACHIEVEMENTS.forEach(function(a) {
+      if (save.ach[a.id]) return;
+      const pr = a.prog();
+      if (pr[0] >= pr[1]) { save.ach[a.id] = 1; save.coins += a.reward; got.push(a); }
+    });
+    if (got.length) {
+      persist(); haptic('success');
+      toast('🎖️ ' + got.map(a => a.name + ' +' + a.reward + ' 🪙').join(' · '));
+    }
+  }
+  function showAchievements() {
+    const done = ACHIEVEMENTS.filter(a => save.ach[a.id]).length;
+    let h = '<h1>🎖️ Достижения</h1><p style="font-weight:800">Получено ' + done + '/' + ACHIEVEMENTS.length + '</p>';
+    ACHIEVEMENTS.forEach(function(a) {
+      const ok = !!save.ach[a.id], pr = a.prog(), cur = Math.min(pr[0], pr[1]), pct = Math.round(cur / pr[1] * 100);
+      h += '<div style="width:100%;max-width:320px;text-align:left;padding:9px 11px;border:2px solid ' + (ok ? '#4ade80' : '#334155') + ';border-radius:12px;background:' + (ok ? 'rgba(34,197,94,.12)' : 'rgba(30,41,59,.6)') + '">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:900;font-size:13px"><span>' + a.icon + ' ' + a.name + '</span><span style="color:#facc15">' + (ok ? '✓' : '🪙 ' + a.reward) + '</span></div>' +
+        '<div style="font-size:11px;color:#cbd5e1;margin:3px 0 6px">' + a.desc + '</div>' +
+        (ok ? '' : '<div style="height:7px;border-radius:5px;background:#0f172a;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#f472b6,#facc15)"></div></div><div style="font-size:10px;color:#94a3b8;margin-top:3px">' + fmt(cur) + ' / ' + fmt(pr[1]) + '</div>') + '</div>';
+    });
+    show(h + btn('back', 'Назад', 'main'));
+  }
+  function questReady() { const q = ensureQuests(); return q.list.filter((x, i) => !q.claimed[i] && (q.prog[x.stat] || 0) >= x.target).length; }
+  function questMenuText() { const r = questReady(); return '📋 Задания' + (r ? ' · готово: ' + r : ''); }
+  function showQuests() {
+    const q = ensureQuests();
+    let h = '<h1>📋 Задания</h1><p style="font-size:12px;color:#94a3b8">Обновляются каждый день. Выполни все три — получишь бесплатный прокрут рулетки!</p>';
+    q.list.forEach(function(x, i) {
+      const cur = Math.min(x.target, Math.floor(q.prog[x.stat] || 0)), done = cur >= x.target, claimed = !!q.claimed[i];
+      h += '<div style="width:100%;max-width:320px;text-align:left;padding:10px 12px;border:2px solid ' + (claimed ? '#4ade80' : done ? '#facc15' : '#334155') + ';border-radius:12px;background:rgba(30,41,59,.6);display:flex;flex-direction:column;gap:6px">' +
+        '<b style="font-size:13px">' + x.text.replace('{n}', fmt(x.target)) + '</b>' +
+        '<div style="height:8px;border-radius:5px;background:#0f172a;overflow:hidden"><div style="height:100%;width:' + Math.round(cur / x.target * 100) + '%;background:linear-gradient(90deg,#38bdf8,#4ade80)"></div></div>' +
+        '<div style="font-size:11px;color:#94a3b8">' + fmt(cur) + ' / ' + fmt(x.target) + '</div>' +
+        (claimed ? '<div style="font-weight:900;color:#86efac;text-align:center">✅ Получено</div>' : btn('quest-claim:' + i, done ? 'Забрать · 🪙 ' + x.reward : 'Награда 🪙 ' + x.reward, done ? 'main' : '', !done)) + '</div>';
+    });
+    if (q.bonus) h += '<p style="color:#fbbf24;font-weight:800">🎁 Бонус за все задания получен — бесплатный прокрут!</p>';
+    show(h + btn('back', 'Назад', 'main'));
+  }
+  function claimQuest(i) {
+    const q = ensureQuests(), x = q.list[i];
+    if (!x || q.claimed[i] || (q.prog[x.stat] || 0) < x.target) return;
+    q.claimed[i] = true; save.coins += x.reward; track('questsDone');
+    if (q.list.every((_, k) => q.claimed[k]) && !q.bonus) { q.bonus = true; save.freeSpinAt = 0; toast('🎁 Все задания выполнены — бесплатный прокрут!'); }
+    persist(); haptic('success'); playTone(660, 'triangle', 0.15, 0.18);
+  }
+  function showCars() {
+    const nw = save.newItems;
+    let h = '<h1>🚗 Машины</h1>' + skinTabs('cars') + '<p>Выбрана: ' + (CAR_BY_ID[save.carSkin] || CAR_SKINS[0]).label + '</p><p style="font-size:12px;color:#94a3b8">Эта машина гонится за свинками во второй игре. Новые модели выпадают из рулетки.</p>';
+    CAR_SKINS.forEach(function(c) {
+      const own = save.carOwned.includes(c.id);
+      h += btn('car:' + c.id, carSwatch(c) + c.label + ' · ' + rarityTag(c.rarity) + ' · ' + (save.carSkin === c.id ? 'выбрана' : own ? 'выбрать' : 'только из рулетки') + (nw.includes('car:' + c.id) ? newTag() : ''), rarityClass(c.rarity), !own);
+    });
+    show(h + btn('collection', '📖 Коллекция') + btn('roulette', '🎰 Рулетка') + btn('back', 'Назад', 'main'));
+    clearNew('car');
+  }
+  
+  let shopFilter = 'all';
+  function showShop() {
+    const deal = dailyDeal(), newSet = save.newItems;
+    let h = '<h1>🐷 Скины для свинок</h1>' + skinTabs('shop') + '<p>🪙 ' + save.coins + ' · от ' + TRAIN_BASE + ' монет за каждые ' + fmt(TRAIN_STEP_KM) + ' км, дальше больше</p>';
+    if (!save.owned.includes(deal)) {
+      const dk = SKINS.find(k => k.id === deal);
+      h += '<p style="font-size:13px;color:#fbbf24;font-weight:800">🔥 Скидка дня −' + Math.round(DEAL_DISCOUNT * 100) + '%: ' + (SKIN_ICON[deal] || '🐷') + ' ' + dk.label + '</p>';
+    }
+    h += '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px">';
+    const chipStyle = 'width:auto;max-width:none;padding:6px 10px;font-size:12px;';
+    h += '<button data-act="sfilter:all" style="' + chipStyle + (shopFilter === 'all' ? 'outline:2px solid #fff;' : '') + '">Все</button>';
+    RARITY_CHANCE.forEach(function(r) {
+      h += '<button data-act="sfilter:' + r.id + '" class="' + rarityClass(r.rarity) + '" style="' + chipStyle + (shopFilter === r.id ? 'outline:2px solid #fff;' : '') + '">' + r.label + '</button>';
+    });
+    h += '</div>';
+    const fr = shopFilter === 'all' ? null : (RARITY_CHANCE.find(r => r.id === shopFilter) || {}).rarity;
+    const list = SKINS.filter(k => !fr || (RARITY[k.id] || 'редкая') === fr);
+    if (!list.length) h += '<p style="color:#94a3b8">В этой редкости пока нет скинов.</p>';
+    list.forEach(function(k) {
+      const own = save.owned.includes(k.id), base = SKIN_PRICE[k.id], price = skinPrice(k.id);
+      const priceTxt = price !== base ? '<s style="opacity:.6">' + base + '</s> 🪙 ' + price : '🪙 ' + price;
+      h += btn('skin:' + k.id, '<span class="skin-preview">' + (SKIN_ICON[k.id] || '🐷') + '</span> ' + k.label + ' · ' + rarityTag(RARITY[k.id] || 'редкая') + ' · ' + (save.skin === k.id ? 'надет' : own ? 'надеть' : priceTxt) + (newSet.includes('pig:' + k.id) ? newTag() : ''), rarityClass(RARITY[k.id] || 'редкая'), !own && save.coins < price);
+    });
+    show(h + btn('collection','📖 Коллекция') + btn('roulette','🎰 Рулетка') + btn('gym','💪 Зал') + btn('back','Назад','main') + adRewardPanel());
+    clearNew('pig');
   }
   function showGym() {
-    const level = Number(save.grip)||0, prices = UPGRADES.grip.prices, price = prices[level];
-    show('<h1>💪 Зал</h1><p>Уровень хватки: '+level+'/3</p><p>Чем выше хватка, тем меньше риск потерять свинок на поворотах.</p>' +
-      btn('gym-buy','Тренировка хватки · '+(price ? '🪙 '+price : 'МАКСИМУМ'), 'main', !price || save.coins < price) +
-      btn('back','Назад','main'));
+    const defs = [
+      ['grip','💪 Крепкие копытца','Меньше риска потерять свинок на поворотах'],
+      ['luck','🍀 Золотой нюх','+10% монет за каждый уровень (поезд, побег, боссы, бонусы)'],
+      ['boostlvl','⚡ Реактивные копытца','Ускорение длится дольше: +0.5 с в поезде и +1 с в побеге за уровень'],
+      ['dmg','🗡️ Заточка','+25% урона боссу за каждый уровень'],
+      ['hp','🛡️ Сало-броня','+25 здоровья свинкам в бою с боссом за уровень']
+    ];
+    let h = '<h1>💪 Зал</h1><p>🪙 ' + save.coins + '</p>';
+    defs.forEach(function(d) {
+      const lv = Number(save[d[0]]) || 0, price = UPGRADES[d[0]].prices[lv];
+      h += '<div style="width:100%;max-width:320px;text-align:left;font-size:12px;color:#cbd5e1;margin-top:4px"><b style="color:#fff;font-size:13px">' + d[1] + ' · ' + lv + '/3</b><br>' + d[2] + '</div>' +
+        btn('gym-buy:' + d[0], price ? 'Улучшить · 🪙 ' + price : 'МАКСИМУМ', 'main', !price || save.coins < price);
+    });
+    show(h + btn('back','Назад','main'));
   }
-  function showTrains() {
-    let h='<h1>🚆 Поезда</h1><p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
-    TRAIN_SKINS.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+rarityTag(t.rarity)+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки'), rarityClass(t.rarity), !own); });
-    show(h+btn('roulette','🎰 Рулетка')+btn('back','Назад','main'));
+  
+function showTrains() {
+    const newSet = save.newItems;
+    let h='<h1>🚆 Сапсан</h1>'+skinTabs('trains')+'<p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
+    TRAIN_SKINS.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+rarityTag(t.rarity)+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки')+(newSet.includes('train:'+t.id)?newTag():''), rarityClass(t.rarity), !own); });
+    show(h+btn('collection','📖 Коллекция')+btn('roulette','🎰 Рулетка')+btn('back','Назад','main'));
+    clearNew('train');
   }
   function pickWeighted(items) {
     const total=items.reduce((a,x)=>a+x.weight,0); let roll=Math.random()*total;
@@ -783,15 +1048,29 @@
     if (!candidates.length) return null;
     return pickWeighted(candidates);
   }
-  function showRoulette(message) {
+  function dropRarity(drop) {
+    if (drop.type === 'pig') return RARITY[drop.id] || 'редкая';
+    if (drop.type === 'train') return (TRAIN_BY_ID[drop.id] || {}).rarity || 'редкая';
+    if (drop.type === 'boss') return (BOSS_BY_ID[drop.id] || {}).rarity || 'редкая';
+    return (CAR_BY_ID[drop.id] || {}).rarity || 'редкая';
+  }
+  function rouletteDrop(forceHigh) {
+    const table = RARITY_CHANCE.filter(x => !forceHigh || x.id === 'legendary' || x.id === 'super');
+    const rarity = pickWeighted(table.map(x => ({ rarity: x.rarity, weight: x.chance })));
+    const candidates = allItems().filter(x => x.rarity === rarity.rarity).map(x => ({ type:x.type, id:x.id, label:x.label, weight:1, dup:x.owned }));
+    if (!candidates.length) return null;
+    return pickWeighted(candidates);
+  }
+  function showRoulette(message, dropHtml) {
     const wait=Math.max(0,save.freeSpinAt-Date.now()), hours=Math.floor(wait/3600000), mins=Math.ceil((wait%3600000)/60000);
     const freeText=wait ? 'Бесплатный прокрут через '+hours+' ч '+mins+' мин' : 'Бесплатный прокрут доступен!';
     show('<h1>🎰 Рулетка</h1><p>🪙 '+save.coins+'</p><p>'+freeText+'</p>'+
-      (message?'<p style="color:#fbbf24;font-weight:bold">'+message+'</p>':'')+
+      (message?'<p style="color:#fbbf24;font-weight:bold">'+message+'</p>':'')+(dropHtml||'')+
       '<p style="font-size:12px;line-height:2">Шансы редкости: '+rarityTag('редкая')+' 42% · '+rarityTag('необычная')+' 30% · '+rarityTag('эпическая')+' 18% · '+rarityTag('легендарная')+' 8% · '+rarityTag('супермего')+' 2%</p>'+
-      btn('spin-free','🎁 Бесплатно', 'main', !!wait)+btn('spin-paid','Прокрут за 450 🪙','',save.coins<450)+btn('back','Назад','main'));
+      '<p style="font-size:12px;color:#cbd5e1">🎯 Гарантия легендарной или выше на прокруте №'+PITY_LIMIT+' (сейчас '+save.pity+'/'+PITY_LIMIT+')<br>♻️ Повтор превращается в монеты — чем реже, тем больше</p>'+
+      btn('spin-free','🎁 Бесплатно', 'main', !!wait)+btn('spin-paid','Прокрут за 450 🪙','',save.coins<450)+btn('collection','📖 Коллекция')+btn('back','Назад','main'));
   }
-  // AdsGram Reward: за полный просмотр выдаётся один щит на следующий забег на поезде.
+    // AdsGram Reward: за полный просмотр выдаётся один щит на следующий забег на поезде.
   let rewardAdController = null;
   let rewardAdBusy = false;
   async function watchRewardAd() {
@@ -819,19 +1098,134 @@
     }
   }
 
+  let spinTimers = [], spinFinish = null;
+  function cancelSpin() { spinTimers.forEach(clearTimeout); spinTimers = []; spinFinish = null; }
+  function rarityTone(rar) { return rar === 'супермего' || rar === 'легендарная'; }
+  function dropResultHtml(drop, rar, refund) {
+    const rs = RARITY_STYLE[rar] || RARITY_STYLE['редкая'];
+    const head = drop.dup ? '♻️ Повтор!' : '✨ Новый предмет!';
+    const sub = drop.dup ? '<div style="margin-top:6px;font-weight:900;color:#facc15">+' + refund + ' 🪙 вернулось монетами</div>' : '<div style="margin-top:6px;font-size:12px;color:#cbd5e1">' + (drop.type === 'pig' ? 'Скин сразу надет' : drop.type === 'train' ? 'Поезд сразу выбран' : 'Машина сразу выбрана') + '</div>';
+    return '<div style="margin:10px 0;padding:14px;border:2px solid '+rs.border+';border-radius:14px;background:'+rs.bg+';box-shadow:0 0 18px '+rs.border+'55;text-align:center;width:100%;max-width:320px">'+
+      '<div style="font-size:13px;color:#cbd5e1">'+head+'</div>'+
+      '<div style="font-size:20px;font-weight:900;margin:6px 0">'+(drop.type==='pig'?'<span class="skin-preview">'+itemIcon(drop.type,drop.id)+'</span>':itemIcon(drop.type,drop.id)+' ')+drop.label+'</div>'+
+      '<div style="font-size:15px">Редкость: '+rarityTag(rar)+'</div>'+sub+'</div>';
+  }
+  function playRoulette(drop, rar, refund) {
+    cancelSpin();
+    const pool = allItems().filter(x => x.id !== 'classic' && x.id !== 'car_red' && x.id !== 'boss_red').map(x => ({ icon: itemIcon(x.type, x.id), rarity: x.rarity, label: x.label }));
+    const byR = {}; pool.forEach(x => (byR[x.rarity] = byR[x.rarity] || []).push(x));
+    const N = 38, WIN = 32, CARD = 84, GAP = 6, STEP = CARD + GAP;
+    const winCard = { icon: itemIcon(drop.type, drop.id), rarity: rar, label: drop.label };
+    const cards = [];
+    for (let i = 0; i < N; i++) {
+      if (i === WIN) { cards.push(winCard); continue; }
+      const r = pickWeighted(RARITY_CHANCE.map(x => ({ rarity: x.rarity, weight: x.chance }))).rarity;
+      const list = byR[r] || pool; cards.push(list[Math.floor(Math.random() * list.length)]);
+    }
+    const cardHtml = c => { const st = RARITY_STYLE[c.rarity] || RARITY_STYLE['редкая'];
+      return '<div style="flex:0 0 '+CARD+'px;height:'+CARD+'px;border:2px solid '+st.border+';border-radius:10px;background:'+st.bg+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:24px;line-height:1.1;overflow:hidden"><span>'+c.icon+'</span><span style="font-size:9px;line-height:1.1;color:'+st.color+';font-weight:800;padding:0 3px">'+c.label+'</span></div>'; };
+    show._keep = true;
+    show('<h1>🎰 Рулетка</h1><p style="color:#cbd5e1">Крутим…</p>'+
+      '<div id="rWin" style="position:relative;width:100%;max-width:340px;height:'+(CARD+12)+'px;overflow:hidden;border:2px solid #475569;border-radius:12px;background:#0f172a">'+
+      '<div id="rStrip" style="display:flex;gap:'+GAP+'px;padding:'+GAP+'px;width:max-content;will-change:transform">'+cards.map(cardHtml).join('')+'</div>'+
+      '<div style="position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1px;background:#facc15;box-shadow:0 0 8px #facc15"></div></div>'+
+      btn('spin-skip','⏩ Пропустить'));
+    show._keep = false;
+    const strip = document.getElementById('rStrip'), win = document.getElementById('rWin');
+    const target = -(GAP + WIN * STEP + CARD / 2 - win.clientWidth / 2 + (Math.random() - 0.5) * 50);
+    const DUR = 4400;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      strip.style.transition = 'transform ' + DUR + 'ms cubic-bezier(.15,.65,.12,1)';
+      strip.style.transform = 'translateX(' + target + 'px)';
+    }));
+    for (let i = 1; i <= WIN; i++) {
+      const t = DUR * (1 - Math.pow(1 - i / WIN, 1 / 3));
+      spinTimers.push(setTimeout(() => { playTone(700 + (i % 2) * 120, 'square', 0.03, 0.05); if (i > WIN - 8) haptic('light'); }, t));
+    }
+    spinFinish = function() {
+      cancelSpin();
+      if (rarityTone(rar)) {
+        haptic('success'); haptic('heavy');
+        [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => playTone(f, 'triangle', 0.22, 0.2), k * 130));
+      } else if (!drop.dup) { haptic('medium'); playTone(660, 'triangle', 0.18, 0.15); }
+      else haptic('light');
+      showRoulette('', dropResultHtml(drop, rar, refund));
+    };
+    spinTimers.push(setTimeout(spinFinish, DUR + 250));
+  }
   function doSpin(free) {
+    if (spinFinish) return;
     if (free) { if (Date.now()<save.freeSpinAt) return showRoulette(); save.freeSpinAt=Date.now()+30*60*60*1000; }
     else { if (save.coins<450) return showRoulette('Не хватает монет.'); save.coins-=450; }
-    const drop=rouletteDrop();
-    if (!drop) { save.coins+=free?0:450; return showRoulette('Все предметы этой коллекции уже открыты!'); }
-    if (drop.type==='pig') { save.owned.push(drop.id); save.skin=drop.id; skinIdx=SKINS.findIndex(x=>x.id===drop.id); }
-    else { save.trainOwned.push(drop.id); save.trainSkin=drop.id; }
-    persist(); showRoulette('Выпало: '+(drop.type==='pig'?'🐷 ':'🚆 ')+drop.label+'!');
+    save.pity = (save.pity || 0) + 1;
+    const drop = rouletteDrop(save.pity >= PITY_LIMIT);
+    if (!drop) { save.coins += free ? 0 : 450; save.pity--; return showRoulette('Что-то пошло не так, попробуй ещё раз.'); }
+    const rar = dropRarity(drop);
+    let refund = 0;
+    if (drop.dup) { refund = DUP_REFUND[rar] || 0; save.coins += refund; }
+    else if (drop.type === 'pig') { save.owned.push(drop.id); save.skin = drop.id; skinIdx = SKINS.findIndex(x => x.id === drop.id); save.newItems.push('pig:' + drop.id); }
+    else if (drop.type === 'train') { save.trainOwned.push(drop.id); save.trainSkin = drop.id; save.newItems.push('train:' + drop.id); }
+    else if (drop.type === 'boss') { save.bossOwned.push(drop.id); save.bossSkin = drop.id; save.newItems.push('boss:' + drop.id); }
+    else { save.carOwned.push(drop.id); save.carSkin = drop.id; save.newItems.push('car:' + drop.id); }
+    if (rarityTone(rar)) save.pity = 0;
+    track('spins');
+    persist();
+    playRoulette(drop, rar, refund);
+  }
+function showCollection() {
+    const nw = save.newItems, items = allItems();
+    const total = items.length, got = items.filter(x => x.owned).length;
+    function cell(x) {
+      const st = RARITY_STYLE[x.rarity] || RARITY_STYLE['редкая'], owned = x.owned, isNew = nw.includes(x.type + ':' + x.id);
+      return '<div style="position:relative;border:2px solid '+(owned?st.border:'#334155')+';border-radius:10px;background:'+(owned?st.bg:'rgba(30,41,59,.6)')+';padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:86px;justify-content:center">'+
+        (isNew?'<span style="position:absolute;top:-6px;right:-4px;background:#ef4444;color:#fff;border-radius:6px;padding:1px 4px;font-size:9px;font-weight:900">NEW</span>':'')+
+        '<span style="font-size:26px;line-height:1.2;'+(owned?'':'filter:brightness(0) opacity(.5)')+'">'+itemIcon(x.type,x.id)+'</span>'+
+        '<span style="font-size:10px;line-height:1.1;font-weight:800;color:'+(owned?'#fff':'#64748b')+'">'+(owned?x.label:'???')+'</span>'+
+        '<span style="font-size:9px;font-weight:900;color:'+st.color+'">'+x.rarity+'</span></div>';
+    }
+    const grid = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:340px">';
+    let h = '<h1>📖 Коллекция</h1><p style="font-weight:800">Собрано '+got+'/'+total+'</p>';
+    h += '<div style="width:100%;max-width:340px;height:10px;border-radius:6px;background:#1e293b;overflow:hidden"><div style="height:100%;width:'+Math.round(got/total*100)+'%;background:linear-gradient(90deg,#f472b6,#facc15)"></div></div>';
+    h += '<p style="font-size:12px;line-height:2">';
+    RARITY_CHANCE.forEach(function(r) { const c = itemsOf(r.rarity); h += rarityTag(r.rarity) + ' ' + c[0] + '/' + c[1] + ' &nbsp; '; });
+    h += '</p>';
+    [['pig','🐷 Свинки'],['train','🚆 Поезда'],['car','🚗 Машины'],['boss','👹 Боссы']].forEach(function(sec) {
+      const list = items.filter(x => x.type === sec[0]);
+      h += '<h3>' + sec[1] + ' · ' + list.filter(x => x.owned).length + '/' + list.length + '</h3>' + grid + list.map(cell).join('') + '</div>';
+    });
+    show(h + btn('shop','🎨 Скины') + btn('roulette','🎰 Рулетка') + btn('back','Назад','main'));
+    clearNew('pig'); clearNew('train'); clearNew('car'); clearNew('boss');
+  }
+  
+function dailyInfo() {
+    const today = dayKey(), y = new Date(); y.setDate(y.getDate() - 1);
+    const claimed = save.lastLogin === today, cont = save.lastLogin === dayKey(y);
+    const nextStreak = claimed ? save.streak : (cont ? save.streak + 1 : 1);
+    return { claimed: claimed, streak: nextStreak, day: ((nextStreak - 1) % 7) + 1 };
+  }
+  function dailyPanel() {
+    const d = dailyInfo();
+    let dots = '';
+    for (let i = 1; i <= 7; i++) {
+      const done = d.claimed ? i <= d.day : i < d.day, cur = !d.claimed && i === d.day;
+      dots += '<div style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:'+(i===7?'16':'11')+'px;font-weight:900;'+
+        (done?'background:#16a34a;border:2px solid #4ade80;':cur?'background:#854d0e;border:2px solid #facc15;box-shadow:0 0 10px rgba(250,204,21,.5);':'background:#1e293b;border:2px solid #334155;color:#94a3b8;')+'">'+(done?'✓':(i===7?'🎁':DAILY_REWARD[i-1]))+'</div>';
+    }
+    const title = d.claimed ? '✅ Награда за сегодня получена' : '🎁 Ежедневная награда';
+    const sub = d.claimed ? 'Серия: '+save.streak+' дн. Возвращайся завтра!' : 'Серия: '+d.streak+' дн. · сегодня '+(d.day===7?'<b>'+DAILY_REWARD[6]+' 🪙 + бесплатный прокрут!</b>':'<b>🪙 '+DAILY_REWARD[d.day-1]+'</b>');
+    return '<div style="width:100%;max-width:320px;padding:10px;border:2px solid '+(d.claimed?'#334155':'#facc15')+';border-radius:12px;background:rgba(250,204,21,.07)"><b style="color:#fde68a">'+title+'</b><p style="font-size:12px;margin:5px 0 8px;color:#cbd5e1">'+sub+'</p><div style="display:flex;gap:4px;justify-content:center;margin-bottom:'+(d.claimed?'0':'8px')+'">'+dots+'</div>'+(d.claimed?'':btn('daily-claim','Забрать награду','main'))+'</div>';
+  }
+  function claimDaily() {
+    const d = dailyInfo(); if (d.claimed) return;
+    save.streak = d.streak; save.lastLogin = dayKey();
+    save.coins += DAILY_REWARD[d.day - 1];
+    if (d.day === 7) save.freeSpinAt = 0;
+    persist(); haptic('success'); playTone(660, 'triangle', 0.15, 0.18); setTimeout(() => playTone(880, 'triangle', 0.2, 0.18), 120);
   }
   function showOver() {
-    mode = 'over-screen'; started = false; backTo = 'over'; submitScore();
+    mode = 'over-screen'; started = false; backTo = 'over'; submitScore(); persist();
     show('<h1>Поезд опустел</h1><p>Дистанция: ' + fmt(distance) + ' км<br>Заработано: 🪙 ' + earned + '<br>Рекорд: ' + fmt(bestDistance) + ' км</p>' +
-      btn('start', 'Играть снова', 'main') + btn('top', '🏆 Таблица лидеров') + btn('shop', '🛒 Магазин') + btn('menu', 'В меню'));
+      btn('start', 'Играть снова', 'main') + btn('top', '🏆 Таблица лидеров') + btn('shop', '🎨 Скины') + btn('menu', 'В меню'));
   }
   // ===== Таблица лидеров =====
   // Пусто = тот же сервер, что отдаёт эту страницу (server.js). Если игра лежит на другом хосте: 'https://твой-сервер.com'
@@ -859,7 +1253,7 @@
     return '<div class="lb-row' + (me ? ' me' : '') + '"><div class="lb-rank">' + rank + '</div>' +
       '<div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
       (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' +
-      '<div class="lb-name"><b' + (r.rainbow ? ' class="lb-rainbow"' : '') + '>' + esc(name) + '</b>' + (r.username ? '<small>@' + esc(r.username) + '</small>' : '') + '</div>' +
+      '<div class="lb-name"><b' + (r.rainbow || r.nameColor === 'rainbow' ? ' class="lb-rainbow"' : /^#[0-9a-f]{6}$/i.test(r.nameColor || '') ? ' style="color:' + r.nameColor + '"' : '') + '>' + esc(name) + '</b>' + (r.username ? '<small>@' + esc(r.username) + '</small>' : '') + '</div>' +
       '<div class="lb-score"><small>🚆 ' + fmt(r.score || 0) + ' км</small><br><small>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><br><b>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
 
@@ -910,19 +1304,31 @@
     else if (act === 'top') showTop();
     else if (act === 'menu') showMenu();
     else if (act === 'shop') showShop();
+    else if (act === 'skins') ({shop:showShop, trains:showTrains, cars:showCars, bosses:showBosses})[skinTab]();
+    else if (act === 'bosses') showBosses();
+    else if (act === 'boss') pickBoss(id);
     else if (act === 'roulette') showRoulette();
     else if (act === 'gym') showGym();
     else if (act === 'trains') showTrains();
+    else if (act === 'collection') showCollection();
+    else if (act === 'cars') showCars();
+    else if (act === 'car') { if (save.carOwned.includes(id)) save.carSkin = id; persist(); showCars(); }
+    else if (act === 'quests') showQuests();
+    else if (act === 'quest-claim') { claimQuest(Number(id)); showQuests(); }
+    else if (act === 'achievements') showAchievements();
+    else if (act === 'sfilter') { shopFilter = id || 'all'; showShop(); }
+    else if (act === 'daily-claim') { claimDaily(); showMenu(); }
+    else if (act === 'spin-skip') { if (spinFinish) spinFinish(); }
     else if (act === 'spin-free') doSpin(true);
     else if (act === 'spin-paid') doSpin(false);
     else if (act === 'ad-reward') watchRewardAd();
-    else if (act === 'gym-buy') { const lv=Number(save.grip)||0, cost=UPGRADES.grip.prices[lv]; if(cost && save.coins>=cost){save.coins-=cost;save.grip=lv+1;persist();} showGym(); }
+    else if (act === 'gym-buy') { const up = UPGRADES[id]; if (up) { const lv = Number(save[id]) || 0, cost = up.prices[lv]; if (cost && save.coins >= cost) { save.coins -= cost; save[id] = lv + 1; persist(); haptic('medium'); } } showGym(); }
     else if (act === 'train') { if (save.trainOwned.includes(id)) save.trainSkin=id; persist(); showTrains(); }
     else if (act === 'back') { if (backTo === 'over') showOver(); else if (backTo === 'escape-over') showEscapeOver(); else { mode = 'menu'; showMenu(); } }
     else {
       if (act === 'up') { const p = UPGRADES[id].prices[save[id]]; if (p && save.coins >= p) { save.coins -= p; save[id]++; } }
       if (act === 'skin') {
-        if (!save.owned.includes(id) && save.coins >= SKIN_PRICE[id]) { save.coins -= SKIN_PRICE[id]; save.owned.push(id); }
+        if (!save.owned.includes(id) && save.coins >= skinPrice(id)) { save.coins -= skinPrice(id); save.owned.push(id); }
         if (save.owned.includes(id)) { save.skin = id; skinIdx = SKINS.findIndex(k => k.id === id); }
       }
       persist(); showShop();
@@ -956,6 +1362,10 @@
 
   function update(dt) {
     updateDroneChatter(dt);
+    if (isDucking && !wasDucking) track('ducks');
+    wasDucking = isDucking;
+    if (doubleTimer > 0) doubleTimer = Math.max(0, doubleTimer - dt);
+    if (magnetTimer > 0) magnetTimer = Math.max(0, magnetTimer - dt);
     if (mode === 'escape') { updateEscape(dt); return; }
     if (slowmoCooldown > 0) {
       slowmoCooldown = Math.max(0, slowmoCooldown - dt);
@@ -996,7 +1406,8 @@
     const aliveCount = pigs.filter(function(p) { return p.alive; }).length;
 
     if (aliveCount > 0 && mode === 'play') {
-      distance += (currentSpeed * effDt) * 18;
+      const d0 = distance; distance += (currentSpeed * effDt) * 18; track('trainKm', distance - d0);
+      if (aliveCount === 10 && distance >= 300000 && !save.stats.flawless) save.stats.flawless = 1;
       if (distance > bestDistance) {
         bestDistance = distance;
         localStorage.setItem('sapsan_best_km', Math.floor(bestDistance));
@@ -1004,8 +1415,11 @@
       }
     }
 
-    const k = Math.floor(distance / KM_PER_COIN) * COINS_PER_MILESTONE;
-    if (k > paid) { save.coins += k - paid; earned += k - paid; paid = k; persist(); }
+    while (paid < Math.floor(distance / TRAIN_STEP_KM)) {
+      const km = ++paid * TRAIN_STEP_KM;
+      giveCoins(Math.min(TRAIN_MAX, TRAIN_BASE + TRAIN_GROW * Math.floor(km / TRAIN_GROW_KM)));
+      if (km % BIG_STEP_KM === 0) toast('🏁 ' + fmt(km) + ' км: +' + giveCoins(BIG_BONUS) + ' 🪙');
+    }
     if (mode === 'play') {
       if (distance >= bossAt && aliveCount > 0) startBoss();
       else updateTurn(effDt);
@@ -1049,7 +1463,7 @@
 
     nextBonusTimer -= effDt;
     if (mode === 'play' && nextBonusTimer <= 0 && aliveCount > 0) {
-      const bTypes = ['pig', 'shield', 'gold'];
+      const bTypes = ['pig', 'shield', 'gold', 'coin', 'coin', 'x2', 'magnet'];
       const bType = bTypes[Math.floor(Math.random() * bTypes.length)];
       bonuses.push({
         x: W + 40,
@@ -1109,10 +1523,10 @@
 
     for (let i = bonuses.length - 1; i >= 0; i--) {
       const b = bonuses[i];
-      b.x -= obsSpeed * 0.85 * effDt;
+      b.x -= obsSpeed * 0.85 * effDt * (magnetTimer > 0 && b.x < W * 0.95 ? 2.6 : 1);
       b.phase += effDt * 5;
 
-      if (!isDucking && b.x > trainLeft && b.x < trainRight + 20) {
+      if ((magnetTimer > 0 || !isDucking) && b.x > trainLeft && b.x < trainRight + 20) {
         if (b.type === 'pig') {
           const deadPig = pigs.find(function(p) { return !p.alive; });
           if (deadPig) {
@@ -1129,7 +1543,20 @@
         } else if (b.type === 'gold') {
           distance += 10000;
           spawnParticles(b.x, b.y, '#facc15', 20);
+        } else if (b.type === 'coin') {
+          const got = giveCoins(10);
+          floaters.push({ x: b.x, y: b.y, text: '+' + got + ' 🪙', life: 1.1 });
+          spawnParticles(b.x, b.y, '#fbbf24', 12);
+        } else if (b.type === 'x2') {
+          doubleTimer = BONUS_TIME.x2;
+          floaters.push({ x: b.x, y: b.y, text: '×2 монеты!', life: 1.4 });
+          spawnParticles(b.x, b.y, '#4ade80', 18);
+        } else if (b.type === 'magnet') {
+          magnetTimer = BONUS_TIME.magnet;
+          floaters.push({ x: b.x, y: b.y, text: '🧲 магнит!', life: 1.4 });
+          spawnParticles(b.x, b.y, '#f87171', 18);
         }
+        track('bonuses');
         sfx.bonus();
         haptic('success');
         bonuses.splice(i, 1);
@@ -1139,6 +1566,7 @@
       if (b.x < -50) bonuses.splice(i, 1);
     }
 
+    for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].life -= dt; floaters[i].y -= 34 * dt; if (floaters[i].life <= 0) floaters.splice(i, 1); }
     for (let i = flyingPigs.length - 1; i >= 0; i--) {
       const fp = flyingPigs[i];
       fp.x += fp.vx * effDt;
@@ -1162,9 +1590,9 @@
     escapeRun.boostTimer = Math.max(0, escapeRun.boostTimer - dt);
     escapeRun.boostCooldown = Math.max(0, escapeRun.boostCooldown - dt);
     escapeRun.speed = Math.min(560, 330 + escapeRun.distance * 0.012) * (escapeRun.boostTimer > 0 ? 1.75 : 1);
-    boostBtn.textContent = escapeRun.boostTimer > 0 ? '⚡ УСКОРЕНИЕ ' + Math.ceil(escapeRun.boostTimer) + 'с' : escapeRun.boostCooldown > 0 ? '⏳ ' + Math.ceil(escapeRun.boostCooldown) + 'с' : '⚡ УСКОРЕНИЕ (5 СЕК)';
+    boostBtn.textContent = escapeRun.boostTimer > 0 ? '⚡ УСКОРЕНИЕ ' + Math.ceil(escapeRun.boostTimer) + 'с' : escapeRun.boostCooldown > 0 ? '⏳ ' + Math.ceil(escapeRun.boostCooldown) + 'с' : '⚡ УСКОРЕНИЕ (' + (5 + (save.boostlvl || 0)) + ' СЕК)';
     boostBtn.disabled = escapeRun.boostCooldown > 0;
-    escapeRun.distance += escapeRun.speed * dt * 0.1;
+    { const e0 = escapeRun.distance; escapeRun.distance += escapeRun.speed * dt * 0.1; track('escapeM', escapeRun.distance - e0); }
     escapeRun.carPulse += dt * 5;
     escapeRun.spawn -= dt;
     jumpTimer = Math.max(0, jumpTimer - dt);
@@ -1190,10 +1618,9 @@
       }
       if (ob.x < -90) escapeRun.obstacles.splice(i, 1);
     }
-    const coins = Math.floor(escapeRun.distance / 1000);
-    if (coins > escapeRun.coinsPaid) {
-      save.coins += coins - escapeRun.coinsPaid; earned += coins - escapeRun.coinsPaid;
-      escapeRun.coinsPaid = coins; persist();
+    while (escapeRun.coinsPaid < Math.floor(escapeRun.distance / CAR_STEP_M)) {
+      const m = ++escapeRun.coinsPaid * CAR_STEP_M;
+      giveCoins(Math.min(CAR_MAX, CAR_BASE + CAR_GROW * Math.floor(m / CAR_GROW_M)));
     }
     document.getElementById('distVal').textContent = fmt(escapeRun.distance) + ' м';
     document.getElementById('pigsVal').textContent = alive.length + ' / 10';
@@ -1271,7 +1698,7 @@
       boss.attack = Math.max(1.4, 2.4 - bossCount * 0.2);
     }
     if (boss.hp <= 0) {
-      save.coins += BOSS_REWARD; earned += BOSS_REWARD; persist();
+      giveCoins(BOSS_REWARD); track('bosses'); checkAchievements();
       spawnParticles(W * 0.84, H * 0.36, '#fb923c', 60, 1.8);
       sfx.boost(); haptic('success');
       boss = null; items = []; obstacles = [];
@@ -1283,11 +1710,20 @@
     ctx.textAlign = 'center';
     if (boss) {
       const x = W * 0.84, y = H * 0.36;
-      ctx.fillStyle = '#7f1d1d';
+      const bs = BOSS_BY_ID[save.bossSkin] || BOSS_SKINS[0];
+      ctx.save();
+      if (bs.glow) { ctx.shadowColor = bs.glow; ctx.shadowBlur = 24; }
+      ctx.fillStyle = bs.body;
       ctx.beginPath(); ctx.roundRect(x - 36, y - 40, 72, 90, 20); ctx.fill();
-      ctx.fillStyle = '#facc15';
+      ctx.shadowBlur = 0;
+      const tri = (ax, ay, bx, by, cx, cy) => { ctx.beginPath(); ctx.moveTo(x + ax, y + ay); ctx.lineTo(x + bx, y + by); ctx.lineTo(x + cx, y + cy); ctx.fill(); };
+      if (bs.fx === 'horns') { ctx.fillStyle = '#f8fafc'; tri(-30, -30, -34, -62, -14, -39); tri(30, -30, 34, -62, 14, -39); }
+      if (bs.fx === 'crown') { ctx.fillStyle = '#fde047'; tri(-26, -40, -24, -66, -6, -40); tri(-14, -40, 0, -72, 14, -40); tri(6, -40, 24, -66, 26, -40); }
+      if (bs.fx === 'antenna') { ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x - 2, y - 60, 4, 21); ctx.fillStyle = bs.eye; ctx.fillRect(x - 5, y - 66, 10, 8); }
+      ctx.fillStyle = bs.eye;
       ctx.fillRect(x - 22, y - 18, 14, 7); ctx.fillRect(x + 8, y - 18, 14, 7);
       ctx.fillRect(x - 20, y + 14, 40, 5);
+      ctx.restore();
       ctx.fillStyle = '#334155'; ctx.fillRect(W * 0.15, 44, W * 0.7, 10);
       ctx.fillStyle = '#ef4444'; ctx.fillRect(W * 0.15, 44, W * 0.7 * Math.max(0, boss.hp / boss.max), 10);
       pigs.forEach(p => {
@@ -1446,7 +1882,65 @@
     ctx.restore();
   }
 
-  function renderEscape() {
+function drawCar(carX, carY, st) {
+    const w = W * 0.19, h = H * 0.12, t = escapeRun.carPulse, fx = st.fx;
+    ctx.save();
+    if (fx === 'ghost') ctx.globalAlpha = 0.72;
+    if (fx === 'fire') {
+      for (let i = 0; i < 5; i++) {
+        const fl = 14 + Math.random() * 18 + i * 4;
+        ctx.fillStyle = i % 2 ? '#fde047' : '#f97316';
+        ctx.beginPath(); ctx.moveTo(carX, carY + 10 + i * 10); ctx.lineTo(carX - fl, carY + 16 + i * 10); ctx.lineTo(carX, carY + 24 + i * 10); ctx.fill();
+      }
+    }
+    if (fx === 'neon') {
+      ctx.fillStyle = st.accent; ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.ellipse(carX + w / 2, carY + h + 6, w * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.shadowColor = st.accent; ctx.shadowBlur = 16 + Math.sin(t * 2) * 6;
+    }
+    ctx.fillStyle = st.body; ctx.beginPath(); ctx.roundRect(carX, carY, w, h, 12); ctx.fill();
+    ctx.fillStyle = st.roof; ctx.beginPath(); ctx.moveTo(carX + 12, carY); ctx.lineTo(carX + 30, carY - 24); ctx.lineTo(carX + W * 0.15, carY - 24); ctx.lineTo(carX + W * 0.17, carY); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = st.glass || '#bae6fd'; ctx.fillRect(carX + 38, carY - 19, W * 0.075, 14);
+    // отделка по типу машины
+    if (fx === 'taxi') {
+      for (let k = 0; k < Math.floor((w - 20) / 10); k++) { ctx.fillStyle = k % 2 ? '#fff' : '#111827'; ctx.fillRect(carX + 10 + k * 10, carY + h * 0.5, 10, 6); }
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(carX + W * 0.06, carY - 32, 30, 9);
+      ctx.fillStyle = '#111827'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TAXI', carX + W * 0.06 + 15, carY - 25);
+    } else if (fx === 'police' || fx === 'ambulance') {
+      ctx.fillStyle = fx === 'police' ? '#f8fafc' : '#dc2626'; ctx.fillRect(carX + 10, carY + h * 0.45, w - 20, 6);
+      const on = Math.floor(t * 2) % 2 === 0;
+      ctx.fillStyle = on ? '#ef4444' : (fx === 'police' ? '#3b82f6' : '#fca5a5'); ctx.fillRect(carX + W * 0.07, carY - 32, 15, 8);
+      ctx.fillStyle = on ? (fx === 'police' ? '#3b82f6' : '#fca5a5') : '#ef4444'; ctx.fillRect(carX + W * 0.07 + 17, carY - 32, 15, 8);
+      if (fx === 'ambulance') { ctx.fillStyle = '#dc2626'; ctx.fillRect(carX + w * 0.45, carY + 12, 7, 22); ctx.fillRect(carX + w * 0.45 - 7, carY + 19, 21, 8); }
+    } else if (fx === 'sport') {
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(carX + 10, carY + h * 0.38, w - 20, 5);
+      ctx.fillStyle = '#111827'; ctx.fillRect(carX + 2, carY - 12, 6, 14); ctx.fillRect(carX - 6, carY - 15, 30, 5);
+    } else if (fx === 'limo') {
+      ctx.fillStyle = '#facc15'; ctx.fillRect(carX + 8, carY + h * 0.5, w - 16, 4);
+    } else if (fx === 'neon') {
+      ctx.fillStyle = st.accent; ctx.fillRect(carX + 8, carY + h * 0.55, w - 16, 3);
+    } else if (fx === 'fire') {
+      ctx.fillStyle = '#fde047'; ctx.fillRect(carX + 10, carY + h * 0.45, w - 20, 5);
+    } else if (fx === 'gold') {
+      ctx.fillStyle = '#fff7ed'; ctx.fillRect(carX + 10, carY + h * 0.5, w - 20, 3);
+      const sx = carX + ((t * 40) % w), sy = carY + 8 + Math.abs(Math.sin(t)) * 10;
+      ctx.fillStyle = '#fff'; ctx.fillRect(sx - 5, sy, 10, 2); ctx.fillRect(sx - 1, sy - 4, 2, 10);
+    } else if (fx === 'armor') {
+      ctx.fillStyle = '#71717a';
+      for (let k = 0; k < Math.floor((w - 16) / 14); k++) { ctx.beginPath(); ctx.arc(carX + 12 + k * 14, carY + h * 0.35, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#facc15'; ctx.fillRect(carX + 8, carY + h * 0.6, w - 16, 4);
+    }
+    ctx.fillStyle = '#111827';
+    [carX + 28, carX + W * 0.15].forEach(x => {
+      ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(x, carY + H * 0.115, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(x, carY + H * 0.115, 4, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = '#fef08a'; ctx.fillRect(carX + W * 0.17, carY + 10, 8, 8);
+    ctx.restore();
+  }
+  
+function renderEscape() {
     const sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.48, '#1e3a8a'); sky.addColorStop(1, '#7c3aed');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
@@ -1480,12 +1974,7 @@
     ctx.fillRect(0, H * 0.93, W, 3);
     // Машина преследует стадо.
     const carX = W * 0.045, carY = H * 0.69 + Math.sin(escapeRun.carPulse) * 2;
-    ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.roundRect(carX, carY, W * 0.19, H * 0.12, 12); ctx.fill();
-    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(carX + 12, carY); ctx.lineTo(carX + 30, carY - 24); ctx.lineTo(carX + W * 0.15, carY - 24); ctx.lineTo(carX + W * 0.17, carY); ctx.fill();
-    ctx.fillStyle = '#bae6fd'; ctx.fillRect(carX + 38, carY - 19, W * 0.075, 14);
-    ctx.fillStyle = '#111827';
-    [carX + 28, carX + W * 0.15].forEach(x => { ctx.beginPath(); ctx.arc(x, carY + H * 0.115, 10, 0, Math.PI * 2); ctx.fill(); });
-    ctx.fillStyle = '#fef08a'; ctx.fillRect(carX + W * 0.17, carY + 10, 8, 8);
+    drawCar(carX, carY, CAR_BY_ID[save.carSkin] || CAR_SKINS[0]);
     // Свинки бегут группой.
     pigs.forEach((pig, i) => {
       if (!pig.alive) return;
@@ -1806,7 +2295,7 @@
       const by = b.y + Math.sin(b.phase) * 5;
       ctx.beginPath();
       ctx.arc(b.x, by, 14, 0, Math.PI * 2);
-      ctx.fillStyle = b.type === 'pig' ? '#ec4899' : (b.type === 'shield' ? '#0284c7' : '#eab308');
+      ctx.fillStyle = ({ pig:'#ec4899', shield:'#0284c7', gold:'#eab308', coin:'#f59e0b', x2:'#16a34a', magnet:'#dc2626' })[b.type] || '#eab308';
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
@@ -1814,7 +2303,7 @@
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 13px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(b.type === 'pig' ? '+🐷' : (b.type === 'shield' ? '🛡️' : '💰'), b.x, by + 4);
+      ctx.fillText(({ pig:'+🐷', shield:'🛡️', gold:'💰', coin:'🪙', x2:'×2', magnet:'🧲' })[b.type] || '💰', b.x, by + 4);
     });
 
     drones.forEach(function(d) {
@@ -1895,6 +2384,22 @@
       ctx.restore();
     }
 
+    floaters.forEach(function(f) {
+      ctx.globalAlpha = Math.min(1, f.life * 1.5); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+      ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+    });
+    ctx.globalAlpha = 1;
+    const chips = [];
+    if (shieldTimer > 0) chips.push(['🛡️ ' + Math.ceil(shieldTimer) + ' с', '#0284c7']);
+    if (doubleTimer > 0) chips.push(['×2 монеты ' + Math.ceil(doubleTimer) + ' с', '#16a34a']);
+    if (magnetTimer > 0) chips.push(['🧲 ' + Math.ceil(magnetTimer) + ' с', '#dc2626']);
+    chips.forEach(function(c, i) {
+      ctx.font = 'bold 12px sans-serif'; const tw = ctx.measureText(c[0]).width + 16, cy = H * 0.13 + i * 26;
+      ctx.fillStyle = 'rgba(15,23,42,.82)'; ctx.beginPath(); ctx.roundRect(W - tw - 8, cy, tw, 22, 11); ctx.fill();
+      ctx.strokeStyle = c[1]; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(c[0], W - 8 - tw / 2, cy + 15);
+    });
+
     if (slowmoTimer > 0) {
       ctx.strokeStyle = 'rgba(192, 132, 252, 0.6)';
       ctx.lineWidth = 8;
@@ -1911,6 +2416,8 @@
     render();
     requestAnimationFrame(loop);
   }
+  setInterval(persist, 5000);
+  document.addEventListener('visibilitychange', function() { if (document.hidden) persist(); });
   persist();
   showMenu();
   requestAnimationFrame(loop);

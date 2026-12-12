@@ -1250,11 +1250,14 @@ function dailyInfo() {
 
   function lbRow(r, rank, me) {
     const name = r.name || r.username || 'Игрок';
+    const paint = c => c === 'rainbow' ? ' class="lb-rainbow"' : /^#[0-9a-f]{6}$/i.test(c || '') ? ' style="color:' + c + '"' : '';
+    const nameColor = r.rainbow ? 'rainbow' : r.nameColor;
+    const nm = paint(nameColor), un = paint(r.usernameColor || nameColor), sc = paint(r.scoreColor);
     return '<div class="lb-row' + (me ? ' me' : '') + '"><div class="lb-rank">' + rank + '</div>' +
       '<div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
       (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' +
-      '<div class="lb-name"><b' + (r.rainbow || r.nameColor === 'rainbow' ? ' class="lb-rainbow"' : /^#[0-9a-f]{6}$/i.test(r.nameColor || '') ? ' style="color:' + r.nameColor + '"' : '') + '>' + esc(name) + '</b>' + (r.username ? '<small>@' + esc(r.username) + '</small>' : '') + '</div>' +
-      '<div class="lb-score"><small>🚆 ' + fmt(r.score || 0) + ' км</small><br><small>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><br><b>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
+      '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
+      '<div class="lb-score"><small' + sc + '>🚆 ' + fmt(r.score || 0) + ' км</small><br><small' + sc + '>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><br><b' + sc + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
 
   function showTop() {

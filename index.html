@@ -1193,12 +1193,18 @@ canvas { image-rendering: auto; }
   hold(gripBtn, setGrip);
   jumpBtn.addEventListener('pointerdown', function(e) { e.preventDefault(); jump(); });
 
+  // Не перехватываем клавиши, когда игрок печатает в полях редактора или других формах.
+  function isTypingTarget(target) {
+    return !!(target && (target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')));
+  }
   window.addEventListener('keydown', function(e) {
+    if (isTypingTarget(e.target)) return;
     if (e.code === 'Space' || e.code === 'ArrowDown') { e.preventDefault(); setDuck(true); }
     if (e.code === 'ShiftLeft') { e.preventDefault(); setGrip(true); }
     if (e.code === 'ArrowUp') { e.preventDefault(); jump(); }
   });
   window.addEventListener('keyup', function(e) {
+    if (isTypingTarget(e.target)) return;
     if (e.code === 'Space' || e.code === 'ArrowDown') setDuck(false);
     if (e.code === 'ShiftLeft') setGrip(false);
   });
@@ -1290,7 +1296,9 @@ canvas { image-rendering: auto; }
       '<h3>'+adEsc(customAd.title || 'Наш канал')+'</h3><p>'+adEsc(customAd.text || 'Подписывайся!')+'</p>' +
       (url ? '<a class="custom-ad-open" href="'+adEsc(url)+'" target="_blank" rel="noopener noreferrer">'+adEsc(customAd.button || 'Открыть канал')+' ↗</a>' : '<div style="font-size:12px;color:#fbbf24">Ссылка на рекламу пока не указана</div>') + '</div>';
   }
+  function isAdAdmin() { return !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id) === '9178278608'); }
   function showAdEditor() {
+    if (!isAdAdmin()) { toast('Редактор рекламы доступен только администратору'); return; }
     mode = 'menu'; backTo = 'menu';
     show('<h2>📢 Настройка рекламы</h2><p style="font-size:12px;color:#94a3b8;margin:6px 0 10px">Добавь изображение, текст и ссылку. Реклама сохранится на сервере и появится у всех игроков. Менять её может администратор игры.</p>' +
       '<div class="ad-editor"><label>Заголовок</label><input id="adTitle" type="text" maxlength="60" placeholder="Например: Наш Telegram-канал" value="'+adEsc(customAd.title)+'">' +
@@ -1326,7 +1334,7 @@ canvas { image-rendering: auto; }
       (started ? btn('resume', 'Продолжить', 'main') : '') +
       btn('start', started ? 'Новая игра: крыша поезда' : '🐷 Игра 1: Побег на поезде', started ? '' : 'main') +
       btn('escape-start', '🚗 Игра 2: Побег от машины', 'main') +
-      btn('duel', '⚔️ Онлайн-дуэль' + (save.duel && save.duel.w ? ' · побед ' + save.duel.w : ''), 'btn-online') + btn('pass', '🎟️ Боевой пропуск', 'btn-gold') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + customAdCard() + btn('ad-editor','📢 Настроить свою рекламу') + adRewardPanel());
+      btn('duel', '⚔️ Онлайн-дуэль' + (save.duel && save.duel.w ? ' · побед ' + save.duel.w : ''), 'btn-online') + btn('pass', '🎟️ Боевой пропуск', 'btn-gold') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + customAdCard() + (isAdAdmin() ? btn('ad-editor','📢 Настроить свою рекламу') : '') + adRewardPanel());
     refreshOnlineCount();
   }
   function startEscape() {
@@ -1881,6 +1889,7 @@ function dailyInfo() {
     else if (act === 'ad-reward') watchRewardAd();
     else if (act === 'ad-editor') showAdEditor();
     else if (act === 'ad-save') {
+      if (!isAdAdmin()) { toast('Нет доступа к редактору рекламы'); showMenu(); return; }
       customAd.title = (document.getElementById('adTitle') || {}).value || '';
       customAd.text = (document.getElementById('adText') || {}).value || '';
       customAd.url = (document.getElementById('adUrl') || {}).value || '';
@@ -1888,7 +1897,7 @@ function dailyInfo() {
       if (customAd.url && !safeAdUrl(customAd.url)) { toast('Укажи корректную ссылку с https://'); return; }
       saveSharedAd().then(function(ok) { if (ok) { toast('Реклама сохранена для всех игроков!'); showMenu(); } }).catch(function(e) { toast(e.message || 'Не удалось сохранить рекламу'); });
     }
-    else if (act === 'ad-clear') { if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; } const fd = new FormData(); fd.append('initData', tg.initData); fd.append('action', 'delete'); fetch(API_BASE + '/api/ad', {method:'POST', body:fd}).then(async r => { const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error || 'Ошибка удаления'); customAd={}; localStorage.removeItem('sapsan_custom_ad'); toast('Общая реклама удалена'); showMenu(); }).catch(e=>toast(e.message || 'Не удалось удалить рекламу')); }
+    else if (act === 'ad-clear') { if (!isAdAdmin()) { toast('Нет доступа к удалению рекламы'); showMenu(); return; } if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; } const fd = new FormData(); fd.append('initData', tg.initData); fd.append('action', 'delete'); fetch(API_BASE + '/api/ad', {method:'POST', body:fd}).then(async r => { const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error || 'Ошибка удаления'); customAd={}; localStorage.removeItem('sapsan_custom_ad'); toast('Общая реклама удалена'); showMenu(); }).catch(e=>toast(e.message || 'Не удалось удалить рекламу')); }
     else if (act === 'gym-buy') { const up = UPGRADES[id]; if (up) { const lv = Number(save[id]) || 0, cost = up.prices[lv]; if (cost && save.coins >= cost) { save.coins -= cost; save[id] = lv + 1; persist(); haptic('medium'); } } showGym(); }
     else if (act === 'train') { if (save.trainOwned.includes(id)) save.trainSkin=id; persist(); showTrains(); }
     else if (act === 'back') { if (backTo === 'over') showOver(); else if (backTo === 'escape-over') showEscapeOver(); else { mode = 'menu'; showMenu(); } }

@@ -449,9 +449,9 @@
 
   // Экономика и баланс — менять здесь
   // Экономика за дистанцию: чем дальше, тем дороже каждый отрезок
-  const TRAIN_STEP_KM = 10000, TRAIN_BASE = 5, TRAIN_GROW_KM = 250000, TRAIN_GROW = 1, TRAIN_MAX = 10;
-  const BIG_STEP_KM = 500000, BIG_BONUS = 50;
-  const CAR_STEP_M = 100, CAR_BASE = 2, CAR_GROW_M = 1000, CAR_GROW = 1, CAR_MAX = 4;
+  const TRAIN_STEP_KM = 20000, TRAIN_BASE = 2, TRAIN_GROW_KM = 500000, TRAIN_GROW = 1, TRAIN_MAX = 5;
+  const BIG_STEP_KM = 500000, BIG_BONUS = 20;
+  const CAR_STEP_M = 200, CAR_BASE = 1, CAR_GROW_M = 2000, CAR_GROW = 1, CAR_MAX = 3;
   const BOSS_REWARD = 50, FIRST_BOSS_KM = 1000000, BOSS_EVERY_KM = 1000000;
   const KM_PER_LEVEL = 50000, MAX_HARD_LEVEL = 5;
   const fmt = n => Math.floor(n).toLocaleString('ru-RU');
@@ -473,7 +473,7 @@
   const roofY = () => H * 0.76 - 4 - TRAIN_H;
   function jumpLift() { return jumpTimer > 0 ? Math.min(1, Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5) * JUMP_MAX : 0; }
   const SKIN_ICON = { classic:'🐷', cyber:'🕶️', crown:'👑', astro:'🚀', ninja:'🥷', pirate:'🏴‍☠️', headphones:'🎧', cat:'🐱', pug:'🐶', arctic:'🧊', dj_frost:'❄️', samurai:'⚔️', street:'🧢' };
-  const SKIN_PRICE = { classic: 0, headphones: 100, pirate: 150, ninja: 200, cyber: 300, astro: 450, crown: 600, cat: 800, pug: 950, arctic: 1200, dj_frost: 1500, samurai: 1700, street: 1100 };
+  const SKIN_PRICE = { classic: 0, headphones: 100, pirate: 150, ninja: 200, cyber: 300, astro: 450, crown: 600, cat: 2000, pug: 2000, arctic: 1200, dj_frost: 1500, samurai: 1700, street: 1100 };
   const RARITY = { classic:'обычная', headphones:'редкая', pirate:'редкая', ninja:'необычная', cyber:'необычная', astro:'эпическая', crown:'эпическая', cat:'супермего', pug:'супермего', arctic:'легендарная', dj_frost:'легендарная', samurai:'легендарная', street:'эпическая' };
   const RARITY_CHANCE = [
     { id:'rare', label:'Редкая', chance:42, rarity:'редкая' },
@@ -889,7 +889,7 @@ function allItems() {
   function giveCoins(raw) {
     let n = Math.round(raw * (1 + 0.1 * (save.luck || 0)));
     if (doubleTimer > 0 && mode !== 'escape') n *= 2;
-    save.coins += n; earned += n; track('coins', n); passState().xp += n; persist();
+    save.coins += n; earned += n; track('coins', n); passState().xp += n * 4; persist();
     return n;
   }
   function toast(text) {
@@ -1382,7 +1382,7 @@ function dailyInfo() {
     const card = 'width:120px;min-height:130px;flex:0 0 120px;scroll-snap-align:start;';
     let h = '<h1>' + (paid ? '⭐ Платный пропуск' : '🎟️ Бесплатный пропуск') + '</h1>' +
       '<div style="display:flex;gap:6px;width:100%;max-width:320px;flex-shrink:0">' + btn('pass:free', 'Бесплатный', paid ? '' : 'main') + btn('pass:prem', 'Платный ⭐', paid ? 'main' : '') + '</div>' +
-      '<p>Уровень ' + level + '/10 · опыт ' + p.xp + '/' + 10 * PASS_XP + '<br><small>1 заработанная монета = 1 опыт. Листай вбок →</small></p>';
+      '<p>Уровень ' + level + '/10 · опыт ' + p.xp + '/' + 10 * PASS_XP + '<br><small>1 заработанная монета = 4 опыта. Листай вбок →</small></p>';
     if (paid && !has) h += btn('buy:pass', '⭐ Купить за 350 звёзд', 'main');
     h += '<div id="passTrack" style="display:flex;gap:8px;width:100%;overflow-x:auto;flex-shrink:0;padding:6px 2px;scroll-snap-type:x proximity">';
     for (let i = 0; i < 10; i++) {

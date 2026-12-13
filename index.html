@@ -264,6 +264,8 @@
     .skin-preview { display:inline-flex; width:30px; height:30px; align-items:center; justify-content:center; font-size:22px; vertical-align:middle; margin-right:5px; filter: drop-shadow(0 0 5px rgba(255,255,255,.25)); }
     .lb-score { font-weight: 800; color: #facc15; font-variant-numeric: tabular-nums; font-size: 13px; }
 
+    .lb-gold-gradient{background:linear-gradient(90deg,#fff1a8,#facc15,#b45309,#fff1a8);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:lbRainbow 3s linear infinite;font-weight:950;filter:drop-shadow(0 0 5px #facc1566)}
+    .lb-red-gradient{background:linear-gradient(90deg,#fecaca,#ef4444,#7f1d1d,#fb7185);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:lbRainbow 3s linear infinite;font-weight:950;filter:drop-shadow(0 0 5px #ef444466)}
     .lb-rainbow {
       background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #0a84ff, #bf5af2, #ff3b30);
       background-size: 300% 100%;
@@ -564,8 +566,8 @@ body {
 .btn-boost:active,.btn-share:active,.btn-restart:active { transform:translateY(2px); filter:brightness(1.15); }
 @media (max-width:620px) {
   .stamina-panel { padding:7px 12px 8px; }
-  .actions-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .action-btn { min-height:55px; border-radius:14px; font-size:12px; }
+  .actions-row { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+  .action-btn { min-width:0; min-height:49px; padding:6px 2px; border-radius:11px; font-size:clamp(9px,2.7vw,11px); }
   .controls { gap:8px; }
   .boost-row { gap:7px; }
 }
@@ -642,6 +644,14 @@ canvas { image-rendering: auto; }
     .lb-frame-caption{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font-size:8px;font-weight:1000;letter-spacing:1px;color:#f9a8d4;text-shadow:0 1px 4px #000;white-space:nowrap;z-index:3}
     .lb-frame-typing{display:inline-block;min-width:28px;color:#f0abfc;font-size:9px;font-weight:900;letter-spacing:.5px;animation:lbTypeBlink .8s steps(2,end) infinite}
     @keyframes lbTypeBlink{50%{opacity:.45}}
+    .lb-avatar-wrap.frame-bp_gold{border:3px solid transparent;border-radius:50%;background:linear-gradient(#172033,#172033) padding-box,linear-gradient(120deg,#fff1a8,#facc15,#b45309,#fff1a8) border-box;box-shadow:0 0 17px #facc15aa}
+    .lb-avatar-wrap.frame-bp_gold:before{content:'🏆';position:absolute;top:-15px;font-size:15px;z-index:3}
+    .lb-avatar-wrap.frame-fire{border:3px solid #fb4b24;border-radius:50%;box-shadow:0 0 16px #f97316aa}
+    .lb-avatar-wrap.frame-fire:before{content:'🔥';position:absolute;top:-14px;font-size:14px;z-index:3}
+    .lb-avatar-wrap.frame-ice{border:3px solid #67e8f9;border-radius:50%;box-shadow:0 0 16px #22d3eeaa}
+    .lb-avatar-wrap.frame-ice:before{content:'❄️';position:absolute;top:-14px;font-size:14px;z-index:3}
+    .lb-avatar-wrap.frame-shadow{border:3px solid #8b5cf6;border-radius:50%;box-shadow:0 0 16px #7c3aedaa}
+    .lb-avatar-wrap.frame-shadow:before{content:'🌑';position:absolute;top:-14px;font-size:14px;z-index:3}
     .lb-avatar-wrap.frame-admin{border:3px solid #facc15;border-radius:50%;box-shadow:0 0 14px #facc1599}
     .lb-avatar-wrap.frame-moderator{border:3px solid #38bdf8;border-radius:50%;box-shadow:0 0 13px #38bdf899}
     .lb-avatar-wrap.frame-developer{border:3px solid #a78bfa;border-radius:50%;box-shadow:0 0 14px #a78bfa99}
@@ -1328,7 +1338,7 @@ canvas { image-rendering: auto; }
       '<label>Количество монет для начисления</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+
       btn('admin-coins','🪙 Выдать монеты','main')+
       '<hr style="border-color:#334155;margin:14px 0"><b>🌈 Оформление ника</b>'+
-      btn('admin-rainbow','🌈 Выдать радужный ник','rarity-rainbow')+btn('admin-normal','Убрать радужный ник')+ '<hr style="border-color:#334155;margin:14px 0"><b>🖼️ Кастомные рамки аватара</b><p style="font-size:12px;color:#94a3b8">Выдавай игроку уникальную рамку: ХАРЕ, АДМИН, МОДЕРАТОР, РАЗРАБОТЧИК, VIP или шуточную ЛОХ.</p>' + btn('admin-frame-hare','🐰 Выдать рамку «ХАРЕ»','rarity-rainbow')+btn('admin-frame-admin','👑 Рамка АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ Рамка МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ Рамка РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 Рамка VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 Рамка ЛОХ','')+btn('admin-frame-none','Убрать кастомную рамку')+
+      btn('admin-rainbow','🌈 Выдать радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент ника','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент ника','rarity-legendary')+btn('admin-normal','Убрать оформление ника')+ '<hr style="border-color:#334155;margin:14px 0"><b>🖼️ Кастомные рамки аватара</b><p style="font-size:12px;color:#94a3b8">Выдавай игроку уникальную рамку: ХАРЕ, АДМИН, МОДЕРАТОР, РАЗРАБОТЧИК, VIP, ЛОХ, ОГОНЬ, ЛЁД и ТЕНЬ.</p>' + btn('admin-frame-hare','🐰 Выдать рамку «ХАРЕ»','rarity-rainbow')+btn('admin-frame-admin','👑 Рамка АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ Рамка МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ Рамка РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 Рамка VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 Рамка ЛОХ','')+btn('admin-frame-fire','🔥 Рамка ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ Рамка ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 Рамка ТЕНЬ','rarity-epic')+btn('admin-frame-none','Убрать кастомную рамку')+
       '<hr style="border-color:#334155;margin:14px 0"><b>Игроки в таблице</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<div class="admin-player">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'</div>').join('') : '<p>Загрузка списка…</p>')+'</div>'+
       btn('admin-refresh','↻ Обновить список')+'</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
     if (!adminPlayersLoaded) loadAdminPlayers();
@@ -1526,7 +1536,6 @@ function allItems() {
         (ok ? '' : '<div style="height:7px;border-radius:5px;background:#0f172a;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#f472b6,#facc15)"></div></div><div style="font-size:10px;color:#94a3b8;margin-top:3px">' + fmt(cur) + ' / ' + fmt(pr[1]) + '</div>') + '</div>';
     });
     show(h + btn('back', 'Назад', 'main'));
-        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
   }
   function questReady() { const q = ensureQuests(); return q.list.filter((x, i) => !q.claimed[i] && (q.prog[x.stat] || 0) >= x.target).length; }
   function questMenuText() { const r = questReady(); return '📋 Задания' + (r ? ' · готово: ' + r : ''); }
@@ -1543,7 +1552,6 @@ function allItems() {
     });
     if (q.bonus) h += '<p style="color:#fbbf24;font-weight:800">🎁 Бонус за все задания получен — бесплатный прокрут!</p>';
     show(h + btn('back', 'Назад', 'main'));
-        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
   }
   function claimQuest(i) {
     const q = ensureQuests(), x = q.list[i];
@@ -1654,7 +1662,7 @@ function showTrains() {
       btn('spin-free','🎁 Бесплатно', 'main', !!wait)+btn('spin-paid','Прокрут за 450 🪙','',save.coins<450)+btn('collection','📖 Коллекция')+btn('back','Назад','main'));
   }
   // Показываем собственную рекламу, настроенную администратором.
-  let rewardAdBusy = false;
+  let rewardAdBusy = false, rewardChannelOpened = false;
   function watchRewardAd() {
     if (rewardAdBusy) return;
     if (save.adShieldReady) { showShop(); return; }
@@ -1669,20 +1677,32 @@ function showTrains() {
       (customAd.image ? '<img src="'+adEsc(customAd.image)+'" alt="Реклама">' : '') +
       '<h2>'+adEsc(customAd.title || 'Наш канал')+'</h2>' +
       (customAd.text ? '<p>'+adEsc(customAd.text)+'</p>' : '') +
-      (url ? '<a class="custom-ad-open" href="'+adEsc(url)+'" target="_blank" rel="noopener noreferrer">'+adEsc(customAd.button || 'Открыть канал')+' ↗</a>' : '<p style="color:#fbbf24">Ссылка на рекламу не настроена.</p>') +
+      (url ? btn('ad-open-channel','↗ Перейти в Telegram-канал','main') : '<p style="color:#fbbf24">Ссылка на канал не настроена.</p>') +
       '</div>' +
-      '<p style="font-size:12px;color:#cbd5e1;margin:8px 0 12px">После просмотра объявления можно забрать щит для следующего забега.</p>' +
+      '<p style="font-size:12px;color:#cbd5e1;margin:8px 0 12px">Сначала перейди в наш Telegram-канал и подпишись. После этого нажми «Забрать щит» — подписка будет проверена.</p>' +
       btn('ad-claim-shield','🛡️ Забрать щит','main') + btn('menu','Закрыть');
     show('<h1>📢 Реклама</h1>'+adMarkup);
     rewardAdBusy = false;
   }
-  function claimAdShield() {
+  function openRewardChannel() {
+    const url = safeAdUrl(customAd.url);
+    if (!url) { toast('Ссылка на Telegram-канал не настроена'); return; }
+    rewardChannelOpened = true;
+    try { if (tg && tg.openTelegramLink && /t\.me\//i.test(url)) tg.openTelegramLink(url); else if (tg && tg.openLink) tg.openLink(url); else window.open(url, '_blank', 'noopener'); }
+    catch (e) { window.open(url, '_blank', 'noopener'); }
+    toast('Подпишись на канал, вернись в игру и забери щит.');
+  }
+  async function claimAdShield() {
     if (save.adShieldReady) { showMenu(); return; }
-    if (!customAd.title && !customAd.text && !customAd.image) { toast('Реклама сейчас недоступна'); showMenu(); return; }
-    save.adShieldReady = true;
-    persist();
-    toast('🛡️ Щит получен! Он включится в следующем забеге.');
-    showMenu();
+    if (!rewardChannelOpened) { toast('Сначала перейди в Telegram-канал'); return; }
+    if (!tg || !tg.initData) { toast('Открой игру через Telegram, чтобы проверить подписку'); return; }
+    try {
+      const response = await fetch(API_BASE + '/api/ad/claim', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});
+      const result = await response.json().catch(function(){ return {}; });
+      if (!response.ok || !result.subscribed) throw new Error(result.error || 'Сначала подпишись на Telegram-канал');
+      save.adShieldReady = true; persist(); rewardChannelOpened = false;
+      toast('🛡️ Подписка подтверждена! Щит получен.'); showMenu();
+    } catch (e) { toast(e.message || 'Не удалось проверить подписку'); }
   }
 
   let spinTimers = [], spinFinish = null;
@@ -1862,20 +1882,36 @@ function dailyInfo() {
     }).then(function(r) { if (!r.ok) throw new Error('bad'); }).catch(function() { lastSubmittedTrain = prevTrain; lastSubmittedEscape = prevEscape; });
   }
 
+  let hareTypewriterTimer = null;
+  function ensureHareTypewriter() {
+    if (hareTypewriterTimer) return;
+    let index = 0, deleting = false;
+    hareTypewriterTimer = setInterval(function() {
+      const word = 'ХАРЕ';
+      document.querySelectorAll('.lb-frame-typing').forEach(function(el) {
+        el.textContent = word.slice(0, Math.max(1, index));
+      });
+      if (!deleting && index >= word.length) { deleting = true; return; }
+      if (deleting && index <= 1) { deleting = false; index = 1; return; }
+      index += deleting ? -1 : 1;
+    }, 180);
+  }
+
   function lbRow(r, rank, me) {
     const name = r.name || r.username || 'Игрок';
-    const paint = c => c === 'rainbow' ? ' class="lb-rainbow"' : /^#[0-9a-f]{6}$/i.test(c || '') ? ' style="color:' + c + '"' : '';
+    const paint = c => c === 'rainbow' ? ' class="lb-rainbow"' : c === 'gold_gradient' ? ' class="lb-gold-gradient"' : c === 'red_gradient' ? ' class="lb-red-gradient"' : /^#[0-9a-f]{6}$/i.test(c || '') ? ' style="color:' + c + '"' : '';
     const nameColor = r.rainbow ? 'rainbow' : r.nameColor;
     const nm = paint(nameColor), un = paint(r.usernameColor || nameColor), sc = paint(r.scoreColor);
     const frameName = r.frame || (me && save.bp ? save.bp.bpFrame : '');
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';
     return '<div class="lb-row' + (me ? ' me' : '') + frame + '"><div class="lb-rank">' + rank + '</div>' +
       '<div class="lb-avatar-wrap' + (r.frame ? ' frame-' + esc(r.frame) : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
-      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption">ХАРЕ <span class="lb-frame-typing" data-type="х_ ха_ хар_ харе">х_</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ'}[r.frame] || '') + '</span>' : '')) + '</div>' +
+      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">Х</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD'}[r.frame] || '') + '</span>' : '')) + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
       '<div class="lb-score"><small' + sc + '>🚆 ' + fmt(r.score || 0) + ' км</small><br><small' + sc + '>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><br><b' + sc + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
 
+  ensureHareTypewriter();
   function showTop() {
     if (mode === 'play' || mode === 'boss' || mode === 'escape') { resumeMode = mode; backTo = 'menu'; }
     mode = 'menu';
@@ -1893,7 +1929,6 @@ function dailyInfo() {
         h += '</div>';
         if (!tg || !tg.initData) h += '<p style="font-size:12px;color:#94a3b8">Открой игру в Telegram, чтобы попасть в таблицу</p>';
         show(h + btn('back', 'Назад', 'main'));
-        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
       })
       .catch(function() {
         if (token !== topToken || mode !== 'menu') return;
@@ -1952,11 +1987,14 @@ function dailyInfo() {
     else if (act === 'spin-paid') doSpin(false);
     else if (act === 'ad-reward') watchRewardAd();
     else if (act === 'ad-claim-shield') claimAdShield();
+    else if (act === 'ad-open-channel') openRewardChannel();
     else if (act === 'ad-editor') showAdEditor();
     else if (act === 'admin-panel') showAdminPanel();
     else if (act === 'admin-refresh') { adminPlayersLoaded=false; loadAdminPlayers(); }
     else if (act === 'admin-coins') adminAction('coins');
     else if (act === 'admin-rainbow') adminAction('rainbow');
+    else if (act === 'admin-gold-gradient') adminAction('gold_gradient');
+    else if (act === 'admin-red-gradient') adminAction('red_gradient');
     else if (act === 'admin-normal') adminAction('normal');
     else if (act === 'admin-frame-hare') adminAction('frame_hare');
     else if (act.startsWith('admin-frame-') && act !== 'admin-frame-hare' && act !== 'admin-frame-none') adminAction('frame_' + act.slice('admin-frame-'.length));
@@ -2250,9 +2288,8 @@ function dailyInfo() {
           '<div style="' + lbl + 'color:#facc15">⭐ ПЛАТНЫЙ · 30 НАГРАД' + (has ? ' · куплен' : '') +
             (has ? '' : '<button data-act="buy:pass" class="main pass-mini">Купить · 350 ⭐</button>') + '</div>' + row(true) +
         '</div></div>' +
-      '<p style="font-size:11px;color:#a5b4fc">🌈 Радужные скины и рамки доступны только в платной ветке. Их нельзя купить за монеты или получить из рулетки.</p>';
+      '<p style="font-size:11px;color:#a5b4fc">🌈 Радужные скины и рамки доступны только в платной ветке. После полного прохождения платного пропуска выдаются золотой ник и эксклюзивный баннер GOLD.</p>';
     show(h + btn('back', 'Назад', 'main'));
-        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
     screen.classList.add('theme-gold');
     const tr = document.getElementById('passTrack');
     tr.scrollLeft = keepScroll !== null ? keepScroll : Math.max(0, level - 1) * (CW + 6);

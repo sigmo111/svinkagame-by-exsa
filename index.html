@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Сапсан: Безумие Свинок</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -233,8 +232,8 @@
     .btn-jump { background: #15803d; }
     .screen { position: fixed; inset: 0; z-index: 20; background: rgba(11,9,20,.96); display: none; flex-direction: column; align-items: center; gap: 10px; padding: 24px 16px; overflow-y: auto; text-align: center; }
     .screen.show { display: flex; }
-    .screen > :first-child { margin-top: auto; }
-    .screen > :last-child { margin-bottom: auto; }
+    .screen > :first-child { margin-top: 0; }
+    .screen > :last-child { margin-bottom: 0; }
     .screen h1 { font-size: 30px; color: #f472b6; }
     .screen button { width: 100%; max-width: 320px; flex-shrink: 0; padding: 13px; border: 1px solid #475569; border-radius: 12px; background: #1e293b; color: #fff; font-weight: 800; font-size: 14px; }
     .screen button.main { background: #be185d; border-color: #f472b6; }
@@ -655,8 +654,9 @@ canvas { image-rendering: auto; }
     .lb-avatar-wrap.frame-lokh:before{content:'🤡';position:absolute;top:-15px;font-size:15px;z-index:3}
 
 
-    .custom-ad-card{margin:14px auto;padding:12px;max-width:520px;border:1px solid rgba(56,189,248,.55);border-radius:16px;background:linear-gradient(135deg,rgba(15,23,42,.98),rgba(30,41,59,.94));box-shadow:0 8px 26px rgba(0,0,0,.28);text-align:left;overflow:hidden}
-    .custom-ad-card img{display:block;width:100%;max-height:190px;object-fit:cover;border-radius:11px;margin-bottom:10px}
+    .custom-ad-card{display:block;flex:0 0 auto;width:100%;max-width:520px;min-width:0;margin:14px auto;padding:12px;border:1px solid rgba(56,189,248,.55);border-radius:16px;background:linear-gradient(135deg,rgba(15,23,42,.98),rgba(30,41,59,.94));box-shadow:0 8px 26px rgba(0,0,0,.28);text-align:left;overflow:visible;position:relative;z-index:1}
+    .custom-ad-card img{display:block;width:100%;height:auto;max-height:260px;object-fit:contain;border-radius:11px;margin-bottom:10px} 
+    .custom-ad-card h3,.custom-ad-card p,.custom-ad-open{position:relative;z-index:1}
     .custom-ad-card h3{font-size:17px;margin:2px 0 6px;color:#f8fafc}.custom-ad-card p{font-size:13px;line-height:1.45;color:#cbd5e1;margin-bottom:10px}
     .custom-ad-open{display:block;text-align:center;padding:10px;border-radius:10px;background:linear-gradient(90deg,#0284c7,#2563eb);color:white;text-decoration:none;font-weight:900;font-size:13px}
     .ad-editor{max-width:520px;margin:10px auto;padding:14px;border:1px solid rgba(56,189,248,.4);border-radius:15px;background:rgba(15,23,42,.92);text-align:left}
@@ -1279,7 +1279,7 @@ canvas { image-rendering: auto; }
   restartBtn.addEventListener('click', function() { if (duel.active) return; if (mode === 'escape') startEscape(); else startGame(); haptic('medium'); });
 
   const screen = document.getElementById('screen');
-  function show(html) { if (!show._keep) cancelSpin(); try { checkAchievements(); } catch (e) {} screen.classList.remove('theme-gold'); screen.innerHTML = html; screen.classList.add('show'); setDuck(false); setGrip(false); }
+  function show(html) { if (!show._keep) cancelSpin(); try { checkAchievements(); } catch (e) {} screen.classList.remove('theme-gold'); screen.innerHTML = html; screen.scrollTop = 0; screen.classList.add('show'); setDuck(false); setGrip(false); }
   function btn(act, text, cls, off) { return '<button data-act="' + act + '" class="' + (cls || '') + '"' + (off ? ' disabled' : '') + '>' + text + '</button>'; }
   const RARITY_STYLE = {
     'редкая': { color:'#4ade80', bg:'rgba(34,197,94,.16)', border:'#22c55e' },
@@ -1303,7 +1303,7 @@ canvas { image-rendering: auto; }
     if (save.adShieldReady) {
       return '<div style="margin:12px 0;padding:12px;border:2px solid #22c55e;border-radius:12px;background:rgba(34,197,94,.12);text-align:center"><b style="color:#86efac">🛡️ Щит уже получен!</b><p style="margin:6px 0 0;font-size:13px">Он включится автоматически в начале следующего забега на поезде и даст усиленную защиту на 10 секунд.</p></div>';
     }
-    return '<div style="margin:12px 0;padding:12px;border:2px solid #38bdf8;border-radius:12px;background:rgba(14,165,233,.12);text-align:center"><b style="color:#7dd3fc">📺 Награда за просмотр рекламы</b><p style="margin:6px 0 10px;font-size:13px;line-height:1.4">Посмотри рекламу до конца и получи <b>1 щит на следующий забег на поезде</b>: усиленная защита на первые <b>10 секунд</b>. Кошки и мопсы за рекламу не выдаются.</p>' + btn('ad-reward','📺 Смотреть рекламу и получить щит','main') + '</div>';
+    return '<div style="margin:12px 0;padding:12px;border:2px solid #38bdf8;border-radius:12px;background:rgba(14,165,233,.12);text-align:center"><b style="color:#7dd3fc">📺 Награда за просмотр рекламы</b><p style="margin:6px 0 10px;font-size:13px;line-height:1.4">Открой объявление нашего канала и получи <b>1 щит на следующий забег на поезде</b>: усиленная защита на первые <b>10 секунд</b>.</p>' + btn('ad-reward','📺 Смотреть рекламу и получить щит','main') + '</div>';
   }
   let customAd = {};
   try { customAd = JSON.parse(localStorage.getItem('sapsan_custom_ad') || '{}') || {}; } catch (e) { customAd = {}; } // fallback до загрузки общей рекламы
@@ -1653,32 +1653,36 @@ function showTrains() {
       '<p style="font-size:12px;color:#cbd5e1">🎯 Гарантия легендарной или выше на прокруте №'+PITY_LIMIT+' (сейчас '+save.pity+'/'+PITY_LIMIT+')<br>♻️ Повтор превращается в монеты — чем реже, тем больше</p>'+
       btn('spin-free','🎁 Бесплатно', 'main', !!wait)+btn('spin-paid','Прокрут за 450 🪙','',save.coins<450)+btn('collection','📖 Коллекция')+btn('back','Назад','main'));
   }
-    // AdsGram Reward: за полный просмотр выдаётся один щит на следующий забег на поезде.
-  let rewardAdController = null;
+  // Показываем собственную рекламу, настроенную администратором.
   let rewardAdBusy = false;
-  async function watchRewardAd() {
-    if (rewardAdBusy || save.adShieldReady) return showShop();
-    if (!window.Adsgram || typeof window.Adsgram.init !== 'function') {
-      showShop();
+  function watchRewardAd() {
+    if (rewardAdBusy) return;
+    if (save.adShieldReady) { showShop(); return; }
+    const url = safeAdUrl(customAd.url);
+    if (!customAd.title && !customAd.text && !customAd.image) {
+      toast('Сейчас нет настроенной рекламы.');
       return;
     }
     rewardAdBusy = true;
-    try {
-      if (!rewardAdController) {
-        rewardAdController = window.Adsgram.init({ blockId: '64985', debug: false });
-      }
-      const result = await rewardAdController.show();
-      if (!result || result.done !== true || result.error === true) {
-        throw new Error('Reward ad was not completed');
-      }
-      save.adShieldReady = true;
-      persist();
-      showShop();
-    } catch (error) {
-      showShop();
-    } finally {
-      rewardAdBusy = false;
-    }
+    backTo = 'menu';
+    const adMarkup = '<div class="custom-ad-card reward-ad-card">' +
+      (customAd.image ? '<img src="'+adEsc(customAd.image)+'" alt="Реклама">' : '') +
+      '<h2>'+adEsc(customAd.title || 'Наш канал')+'</h2>' +
+      (customAd.text ? '<p>'+adEsc(customAd.text)+'</p>' : '') +
+      (url ? '<a class="custom-ad-open" href="'+adEsc(url)+'" target="_blank" rel="noopener noreferrer">'+adEsc(customAd.button || 'Открыть канал')+' ↗</a>' : '<p style="color:#fbbf24">Ссылка на рекламу не настроена.</p>') +
+      '</div>' +
+      '<p style="font-size:12px;color:#cbd5e1;margin:8px 0 12px">После просмотра объявления можно забрать щит для следующего забега.</p>' +
+      btn('ad-claim-shield','🛡️ Забрать щит','main') + btn('menu','Закрыть');
+    show('<h1>📢 Реклама</h1>'+adMarkup);
+    rewardAdBusy = false;
+  }
+  function claimAdShield() {
+    if (save.adShieldReady) { showMenu(); return; }
+    if (!customAd.title && !customAd.text && !customAd.image) { toast('Реклама сейчас недоступна'); showMenu(); return; }
+    save.adShieldReady = true;
+    persist();
+    toast('🛡️ Щит получен! Он включится в следующем забеге.');
+    showMenu();
   }
 
   let spinTimers = [], spinFinish = null;
@@ -1947,6 +1951,7 @@ function dailyInfo() {
     else if (act === 'spin-free') doSpin(true);
     else if (act === 'spin-paid') doSpin(false);
     else if (act === 'ad-reward') watchRewardAd();
+    else if (act === 'ad-claim-shield') claimAdShield();
     else if (act === 'ad-editor') showAdEditor();
     else if (act === 'admin-panel') showAdminPanel();
     else if (act === 'admin-refresh') { adminPlayersLoaded=false; loadAdminPlayers(); }

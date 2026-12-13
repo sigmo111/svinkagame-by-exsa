@@ -597,11 +597,7 @@
   let particles = [];
   const dronePhrases = ['ну что, погнали 😎', 'сапсан на стиле', 'свиньи, держимся!', 'кто тут главный?', 'полет нормальный 🚁', 'не зевай, брат!', 'ща будет движ'];
   let droneReactionTimer = 0;
-  let drones = [
-    { xRatio: 0.22, phase: 0, text: 'полет нормальный', chatter: 2.5 },
-    { xRatio: 0.48, phase: 2.1, text: 'держись бро', chatter: 4.0 },
-    { xRatio: 0.74, phase: 4.2, text: 'все под контролем', chatter: 3.2 }
-  ];
+  let drones = [], rescues = [];
 
   let nextObstacleTimer = 2.0;
   let nextBonusTimer = 3.5;
@@ -620,7 +616,7 @@
         risk: 0
       });
     }
-    flyingPigs = [];
+    flyingPigs = []; rescues = [];
     obstacles = [];
     bonuses = [];
     particles = [];
@@ -691,7 +687,7 @@
   function setDuck(state) {
     // Прыжок и пригибание взаимоисключающие: пока свинка в воздухе,
     // удержание кнопки пригибания не включается и не помогает проходить барьеры.
-    const allowed = !!state && jumpTimer <= 0 && !tired;
+    const allowed = !!state && jumpTimer <= 0 && (mode === 'escape' || !tired);
     if (allowed && !duckHeld) { sfx.duck(); haptic('light'); }
     duckHeld = allowed;
     isDucking = allowed;
@@ -706,9 +702,9 @@
 
   const jumpBtn = document.getElementById('jumpBtn');
   function jump() {
-    if (jumpTimer > 0 || tired || stamina < 0.45 || (mode !== 'play' && mode !== 'boss' && mode !== 'escape')) return;
-    stamina = Math.max(0, stamina - 0.45);
-    if (stamina <= 0) tired = true;
+    const run = mode === 'escape';
+    if (jumpTimer > 0 || (!run && (tired || stamina < 0.45)) || (mode !== 'play' && mode !== 'boss' && mode !== 'escape')) return;
+    if (!run) { stamina = Math.max(0, stamina - 0.45); if (stamina <= 0) tired = true; }
     setDuck(false);
     // прыжок учитывает ширину всего ряда свинок и самого широкого препятствия
     jumpDur = mode === 'escape' ? 0.8 : Math.max(0.7, Math.min(2.2, (gap() * 9 + 2 * (32 + 15 * pigScale())) / Math.max(1, obsV) / 0.84 + 0.25));
@@ -819,7 +815,7 @@
       (started ? btn('resume', 'Продолжить', 'main') : '') +
       btn('start', started ? 'Новая игра: крыша поезда' : '🐷 Игра 1: Побег на поезде', started ? '' : 'main') +
       btn('escape-start', '🚗 Игра 2: Побег от машины', 'main') +
-      btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + adRewardPanel());
+      btn('pass', '🎟️ Боевой пропуск', 'main') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + adRewardPanel());
     refreshOnlineCount();
   }
   function startEscape() {
@@ -893,7 +889,7 @@ function allItems() {
   function giveCoins(raw) {
     let n = Math.round(raw * (1 + 0.1 * (save.luck || 0)));
     if (doubleTimer > 0 && mode !== 'escape') n *= 2;
-    save.coins += n; earned += n; track('coins', n); persist();
+    save.coins += n; earned += n; track('coins', n); passState().xp += n; persist();
     return n;
   }
   function toast(text) {
@@ -1307,7 +1303,11 @@ function dailyInfo() {
     const b = e.target.closest('button');
     if (!b) return;
     const [act, id] = b.dataset.act.split(':');
-    if (act === 'start') startGame();
+    if (act === 'pass') showPass(id);
+    else if (act === 'donate') showDonate();
+    else if (act === 'buy') buy(id);
+    else if (act === 'pass-free' || act === 'pass-prem') { claimPass(act === 'pass-prem', Number(id)); showPass(act === 'pass-prem' ? 'prem' : 'free'); }
+    else if (act === 'start') startGame();
     else if (act === 'escape-start') startEscape();
     else if (act === 'resume') { mode = resumeMode; screen.classList.remove('show'); }
     else if (act === 'top') showTop();
@@ -1351,6 +1351,122 @@ function dailyInfo() {
     soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
     if (soundEnabled) initAudio();
   });
+
+  // ===== Боевой пропуск =====
+  const PASS_XP = 300;
+  const PASS_FREE = [50, 60, 70, 80, 100, 110, 120, 140, 160, 250];
+  const PASS_PREM = [150, 'skin:owned:cat', 200, 'train:trainOwned:neon', 300, 'car:carOwned:car_neon', 400, 'skin:owned:pug', 500, 'boss:bossOwned:boss_king'];
+  const seasonNow = () => new Date().toISOString().slice(0, 7);
+  let premiumSeason = '';
+  function passState() {
+    if (!save.bp || save.bp.season !== seasonNow()) save.bp = { season: seasonNow(), xp: 0, free: [], prem: [] };
+    return save.bp;
+  }
+  function rewardName(r) {
+    if (typeof r === 'number') return r + ' 🪙';
+    const id = r.split(':')[2], x = allItems().find(i => i.id === id);
+    return x ? x.label : id;
+  }
+  function claimPass(prem, i) {
+    const p = passState(), list = prem ? p.prem : p.free;
+    if (list.includes(i) || p.xp < (i + 1) * PASS_XP || (prem && premiumSeason !== p.season)) return;
+    const r = (prem ? PASS_PREM : PASS_FREE)[i];
+    if (typeof r === 'number') save.coins += r;
+    else { const [, key, id] = r.split(':'); if (save[key].includes(id)) save.coins += 300; else save[key].push(id); }
+    list.push(i); persist(); haptic('success');
+  }
+  function showPass(tab) {
+    mode = 'menu';
+    const paid = tab === 'prem', p = passState(), has = premiumSeason === p.season;
+    const level = Math.min(10, Math.floor(p.xp / PASS_XP)), got = paid ? p.prem : p.free;
+    const card = 'width:120px;min-height:130px;flex:0 0 120px;scroll-snap-align:start;';
+    let h = '<h1>' + (paid ? '⭐ Платный пропуск' : '🎟️ Бесплатный пропуск') + '</h1>' +
+      '<div style="display:flex;gap:6px;width:100%;max-width:320px;flex-shrink:0">' + btn('pass:free', 'Бесплатный', paid ? '' : 'main') + btn('pass:prem', 'Платный ⭐', paid ? 'main' : '') + '</div>' +
+      '<p>Уровень ' + level + '/10 · опыт ' + p.xp + '/' + 10 * PASS_XP + '<br><small>1 заработанная монета = 1 опыт. Листай вбок →</small></p>';
+    if (paid && !has) h += btn('buy:pass', '⭐ Купить за 350 звёзд', 'main');
+    h += '<div id="passTrack" style="display:flex;gap:8px;width:100%;overflow-x:auto;flex-shrink:0;padding:6px 2px;scroll-snap-type:x proximity">';
+    for (let i = 0; i < 10; i++) {
+      const done = got.includes(i), ready = !done && p.xp >= (i + 1) * PASS_XP && (!paid || has);
+      h += '<button data-act="' + (paid ? 'pass-prem:' : 'pass-free:') + i + '" class="' + (ready ? 'main' : '') + '" style="' + card + '"' + (ready ? '' : ' disabled') + '>Ур. ' + (i + 1) + '<br><br>' +
+        rewardName((paid ? PASS_PREM : PASS_FREE)[i]) + '<br><br>' + (done ? '✓ получено' : ready ? 'Забрать' : '🔒') + '</button>';
+    }
+    if (paid) h += '<div style="' + card + 'border:2px solid #facc15;border-radius:12px;padding:10px;background:rgba(250,204,21,.15);color:#facc15;font-weight:900">Финал<br><br>👑 Золотой ник в таблице<br><br>' + (has && level === 10 ? '✓ выдан' : 'сам на 10 уровне') + '</div>';
+    show(h + '</div>' + btn('back', 'Назад', 'main'));
+    document.getElementById('passTrack').scrollLeft = Math.max(0, level - 1) * 128;
+  }
+  // ===== Донат звёздами =====
+  function showDonate() {
+    mode = 'menu';
+    show('<h1>⭐ Донат</h1><p>🪙 ' + save.coins + '</p>' + btn('buy:c500', '500 монет · ⭐ 50') + btn('buy:c1200', '1200 монет · ⭐ 100') + btn('buy:c3500', '3500 монет · ⭐ 250') + btn('back', 'Назад', 'main'));
+  }
+  const api = (path, body) => fetch(API_BASE + path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ initData: tg.initData }, body)) });
+  function buy(item) {
+    if (!tg || !tg.initData || !tg.openInvoice) return toast('Покупки работают только в Telegram');
+    api('/api/invoice', { item: item === 'pass' ? 'pass_' + seasonNow() : item })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(d => tg.openInvoice(d.link, status => {
+        if (status !== 'paid') return;
+        toast('Оплата прошла, начисляем…');
+        [1500, 5000, 12000].forEach(t => setTimeout(cloudSync, t));
+      }))
+      .catch(() => toast('Не удалось создать счёт'));
+  }
+  // ===== Облачное сохранение =====
+  let synced = false, syncing = false, lastPushed = '';
+  function mergeSave(remote) {
+    const local = Object.assign({}, save), fresh = local.rev === undefined;
+    const keepLocal = fresh && local.coins > (remote.coins || 0);
+    Object.assign(save, remote);
+    if (keepLocal) { save.coins = local.coins; save.paidApplied = local.paidApplied || 0; }
+    ['owned', 'trainOwned', 'carOwned', 'bossOwned'].forEach(k => save[k] = [...new Set([...(local[k] || []), ...(remote[k] || [])])]);
+    ['grip', 'dmg', 'hp', 'luck', 'boostlvl', 'freeSpinAt'].forEach(k => save[k] = Math.max(local[k] || 0, remote[k] || 0));
+    save.ach = Object.assign({}, local.ach, remote.ach);
+    save.stats = Object.assign({}, remote.stats);
+    for (const k in local.stats) save.stats[k] = Math.max(save.stats[k] || 0, local.stats[k]);
+    const a = local.bp, b = remote.bp;
+    if (a && (!b || a.season > b.season)) save.bp = a;
+    else if (a && b && a.season === b.season) save.bp = { season: a.season, xp: Math.max(a.xp, b.xp), free: [...new Set([...a.free, ...b.free])], prem: [...new Set([...a.prem, ...b.prem])] };
+  }
+  function setBest(train, run) {
+    bestDistance = Math.max(bestDistance, train || 0); bestEscapeDistance = Math.max(bestEscapeDistance, run || 0);
+    localStorage.setItem('sapsan_best_km', Math.floor(bestDistance));
+    localStorage.setItem('sapsan_best_escape_m', Math.floor(bestEscapeDistance));
+    document.getElementById('bestVal').textContent = fmt(bestDistance) + ' км';
+  }
+  async function cloudSync() {
+    if (!tg || !tg.initData || syncing) return;
+    syncing = true;
+    try {
+      const r = await api('/api/load', {});
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d.data && d.rev !== save.rev) { mergeSave(d.data); setBest(d.data.best, d.data.bestEsc); }
+      setBest(d.best, d.bestEsc);
+      save.rev = d.rev;
+      premiumSeason = d.passSeason || '';
+      const add = d.paidCoins - (save.paidApplied || 0);
+      if (add > 0) { save.coins += add; save.paidApplied = d.paidCoins; toast('⭐ +' + add + ' 🪙'); }
+      skinIdx = Math.max(0, SKINS.findIndex(k => k.id === save.skin));
+      persist(); synced = true; syncing = false;
+      await cloudPush();
+    } catch (e) {} finally { syncing = false; }
+  }
+  async function cloudPush() {
+    if (!synced || syncing) return;
+    const data = Object.assign({}, save, { best: Math.floor(bestDistance), bestEsc: Math.floor(bestEscapeDistance) });
+    delete data.rev;
+    const text = JSON.stringify(data);
+    if (text === lastPushed) return;
+    try {
+      const r = await api('/api/save', { data: data, rev: save.rev });
+      if (r.status === 409) return cloudSync();
+      if (!r.ok) return;
+      save.rev = (await r.json()).rev; lastPushed = text; persist();
+    } catch (e) {}
+  }
+  cloudSync().then(() => { if (mode === 'menu' && screen.querySelector('[data-act="pass"]')) showMenu(); });
+  setInterval(() => synced ? cloudPush() : cloudSync(), 10000);
+  document.addEventListener('visibilitychange', () => document.hidden ? cloudPush() : cloudSync());
 
   let lastTime = performance.now();
 
@@ -1538,11 +1654,9 @@ function dailyInfo() {
 
       if ((magnetTimer > 0 || !isDucking) && b.x > trainLeft && b.x < trainRight + 20) {
         if (b.type === 'pig') {
-          const deadPig = pigs.find(function(p) { return !p.alive; });
+          const deadPig = pigs.find(function(p) { return !p.alive && !rescues.some(r => r.pig === p); });
           if (deadPig) {
-            deadPig.alive = true;
-            deadPig.risk = 0;
-            deadPig.hp = maxHp(); deadPig.weapon = null;
+            rescues.push({ pig: deadPig, t: 0 });
           } else {
             distance += 5000;
           }
@@ -1576,6 +1690,10 @@ function dailyInfo() {
       if (b.x < -50) bonuses.splice(i, 1);
     }
 
+    for (let i = rescues.length - 1; i >= 0; i--) {
+      const r = rescues[i];
+      if ((r.t += effDt) >= 1.5) { Object.assign(r.pig, { alive: true, risk: 0, hp: maxHp(), weapon: null, cd: 1 }); rescues.splice(i, 1); }
+    }
     for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].life -= dt; floaters[i].y -= 34 * dt; if (floaters[i].life <= 0) floaters.splice(i, 1); }
     for (let i = flyingPigs.length - 1; i >= 0; i--) {
       const fp = flyingPigs[i];
@@ -2358,36 +2476,12 @@ function renderEscape() {
       ctx.fillText(({ pig:'+🐷', shield:'🛡️', gold:'💰', coin:'🪙', x2:'×2', magnet:'🧲' })[b.type] || '💰', b.x, by + 4);
     });
 
-    drones.forEach(function(d) {
-      const dx = W * d.xRatio;
-      const dy = H * 0.24 + Math.sin(performance.now() * 0.003 + d.phase) * 7;
-
-      const bubbleW = Math.max(88, Math.min(154, ctx.measureText(d.text).width + 18));
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.roundRect(dx - bubbleW / 2, dy + 16, bubbleW, 22, 11);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(d.text, dx, dy + 31);
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(dx - 14, dy, 28, 6);
-      ctx.fillStyle = loc.accent;
-      ctx.beginPath();
-      ctx.arc(dx, dy + 6, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(dx - 22, dy - 2);
-      ctx.lineTo(dx - 6, dy - 2);
-      ctx.moveTo(dx + 6, dy - 2);
-      ctx.lineTo(dx + 22, dy - 2);
-      ctx.stroke();
+    rescues.forEach(function(r) {
+      const k = Math.min(1, r.t / 1.5), x = pigX(r.pig), y = -30 + (roofY() - 30) * k;
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x - 14, y, 28, 6); ctx.fillRect(x - 22, y - 4, 16, 2); ctx.fillRect(x + 6, y - 4, 16, 2);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x, y + 14); ctx.stroke();
+      drawPig(x, y + 21, pigScale(), false, 0, 0);
     });
-
     particles.forEach(function(p) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
@@ -2395,47 +2489,13 @@ function renderEscape() {
     });
     ctx.globalAlpha = 1;
     drawExtras(trainY);
-    // Большая плашка выносливости в левом верхнем углу игрового поля.
-    // Механика stamina не меняется — обновляется только её отображение.
-    {
-      const sx = 14, sy = 14, sw = Math.min(206, W - 28), sh = 58;
-      const ratio = Math.max(0, Math.min(1, stamina / 2.5));
-      ctx.save();
-      ctx.shadowColor = tired ? 'rgba(239,68,68,0.28)' : 'rgba(34,197,94,0.30)';
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = 'rgba(5, 20, 17, 0.88)';
-      ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 14); ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = tired ? 'rgba(248,113,113,0.9)' : 'rgba(74,222,128,0.82)';
-      ctx.stroke();
-
-      // Небольшой зелёный индикатор слева.
-      ctx.fillStyle = tired ? '#ef4444' : '#4ade80';
-      ctx.beginPath(); ctx.arc(sx + 17, sy + 18, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ecfdf5';
-      ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(tired ? 'СВИНКИ УСТАЛИ' : 'ВЫНОСЛИВОСТЬ', sx + 31, sy + 22);
-      ctx.fillStyle = '#bbf7d0';
-      ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'right';
-      ctx.fillText(Math.round(ratio * 100) + '%', sx + sw - 12, sy + 22);
-
-      const bx = sx + 12, by = sy + 34, bw = sw - 24, bh = 11;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
-      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 6); ctx.fill();
-      if (ratio > 0) {
-        const grad = ctx.createLinearGradient(bx, by, bx + bw, by);
-        grad.addColorStop(0, tired ? '#ef4444' : '#16a34a');
-        grad.addColorStop(0.55, tired ? '#f87171' : '#4ade80');
-        grad.addColorStop(1, tired ? '#fca5a5' : '#a3e635');
-        ctx.shadowColor = tired ? 'rgba(248,113,113,0.65)' : 'rgba(74,222,128,0.65)';
-        ctx.shadowBlur = 8;
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.roundRect(bx, by, Math.max(5, bw * ratio), bh, 6); ctx.fill();
-      }
-      ctx.restore();
+    { // тонкая полоска на земле, не перекрывает надписи
+      const bw = Math.min(160, W * 0.5), bx = (W - bw) / 2, by = H - 14;
+      ctx.fillStyle = 'rgba(15,23,42,.85)'; ctx.fillRect(bx, by, bw, 7);
+      ctx.fillStyle = tired ? '#ef4444' : '#4ade80'; ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, stamina / 2.5)), 7);
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(tired ? 'свинки устали' : 'выносливость', W / 2, by - 4);
     }
-
     floaters.forEach(function(f) {
       ctx.globalAlpha = Math.min(1, f.life * 1.5); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
       ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);

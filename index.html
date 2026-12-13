@@ -262,14 +262,15 @@
     .lb-name b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lb-name small { font-size: 11px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .skin-preview { display:inline-flex; width:30px; height:30px; align-items:center; justify-content:center; font-size:22px; vertical-align:middle; margin-right:5px; filter: drop-shadow(0 0 5px rgba(255,255,255,.25)); }
-    .lb-score { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; font-weight: 800; color: #facc15; font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1.25; white-space: nowrap; }
-    .lb-score small, .lb-score b { display: block; max-width: 100%; padding: 0; margin: 0; border: 0; border-radius: 0; background: none !important; color: #facc15; -webkit-text-fill-color: currentColor; font: inherit; line-height: inherit; text-shadow: 0 1px 2px #000; }
+    .lb-score { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; font-weight: 750; color: #d7bd78; font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1.25; white-space: nowrap; }
+    .lb-score small, .lb-score b { display: block; max-width: 100%; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; color: #cbd5e1; -webkit-text-fill-color: currentColor; font: inherit; line-height: inherit; text-shadow: none !important; }
+    .lb-score b { color: #d7bd78; }
     .lb-score small.lb-rainbow, .lb-score b.lb-rainbow,
     .lb-score small.lb-gold-gradient, .lb-score b.lb-gold-gradient,
-    .lb-score small.lb-red-gradient, .lb-score b.lb-red-gradient { display: block !important; width: auto !important; max-width: 100%; background-repeat: repeat !important; -webkit-background-clip: text !important; background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; animation: lbNameShimmer 12s ease-in-out infinite alternate !important; }
-    .lb-score small.lb-rainbow, .lb-score b.lb-rainbow { background-image: linear-gradient(90deg,#ff8585 0%,#ffbd80 14%,#f8e99a 28%,#9ee6ad 42%,#8cddd5 56%,#91c7fa 70%,#c4a4ef 84%,#ff8585 100%) !important; background-size: 400% 100% !important; }
-    .lb-score small.lb-gold-gradient, .lb-score b.lb-gold-gradient { background-image: linear-gradient(90deg,#fff2c2 0%,#f6d875 28%,#c58a43 55%,#fff0bd 78%,#f6d875 100%) !important; background-size: 300% 100% !important; }
-    .lb-score small.lb-red-gradient, .lb-score b.lb-red-gradient { background-image: linear-gradient(90deg,#ffd4d4 0%,#f28a91 30%,#a65360 60%,#efa0ae 82%,#ffd4d4 100%) !important; background-size: 300% 100% !important; }
+    .lb-score small.lb-red-gradient, .lb-score b.lb-red-gradient { display: block !important; width: auto !important; max-width: 100%; background-repeat: repeat !important; -webkit-background-clip: text !important; background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; text-shadow: none !important; animation: lbNameShimmer 16s ease-in-out infinite alternate !important; }
+    .lb-score small.lb-rainbow, .lb-score b.lb-rainbow { background-image: linear-gradient(90deg,#e56b79 0%,#ee9858 14%,#d9c45a 28%,#75bd70 42%,#43b9a8 56%,#579fe0 70%,#9679d8 84%,#d66eae 93%,#e56b79 100%) !important; background-size: 280% 100% !important; }
+    .lb-score small.lb-gold-gradient, .lb-score b.lb-gold-gradient { background-image: linear-gradient(90deg,#d9bd79 0%,#b99550 28%,#80552f 55%,#c5a96c 78%,#b99550 100%) !important; background-size: 300% 100% !important; }
+    .lb-score small.lb-red-gradient, .lb-score b.lb-red-gradient { background-image: linear-gradient(90deg,#c98288 0%,#a95c68 30%,#713b4c 60%,#a96775 82%,#c98288 100%) !important; background-size: 300% 100% !important; }
 
     .lb-name b.lb-rainbow,.lb-name small.lb-rainbow,
     .lb-name b.lb-gold-gradient,.lb-name small.lb-gold-gradient,
@@ -282,23 +283,23 @@
       background-repeat:repeat!important;
       -webkit-background-clip:text!important;background-clip:text!important;
       -webkit-text-fill-color:transparent!important;color:transparent!important;
-      animation:lbNameShimmer 12s ease-in-out infinite alternate!important;
+      animation:lbNameShimmer 16s ease-in-out infinite alternate!important;
       will-change:background-position;
     }
     .lb-rainbow {
-      background-image:linear-gradient(90deg,#ff8585 0%,#ffbd80 14%,#f8e99a 28%,#9ee6ad 42%,#8cddd5 56%,#91c7fa 70%,#c4a4ef 84%,#ff8585 100%)!important;
-      background-size:400% 100%!important;font-weight:950;
-      filter:drop-shadow(0 0 5px rgba(180,90,255,.4));
+      background-image:linear-gradient(90deg,#e56b79 0%,#ee9858 14%,#d9c45a 28%,#75bd70 42%,#43b9a8 56%,#579fe0 70%,#9679d8 84%,#d66eae 93%,#e56b79 100%)!important;
+      background-size:280% 100%!important;font-weight:950;
+      filter:drop-shadow(0 0 1px rgba(120,80,150,.16));
     }
     .lb-gold-gradient {
-      background-image:linear-gradient(90deg,#fff2c2 0%,#f6d875 28%,#c58a43 55%,#fff0bd 78%,#f6d875 100%)!important;
+      background-image:linear-gradient(90deg,#d9bd79 0%,#b99550 28%,#80552f 55%,#c5a96c 78%,#b99550 100%)!important;
       background-size:300% 100%!important;font-weight:950;
-      filter:drop-shadow(0 0 5px #facc1566);
+      filter:drop-shadow(0 0 1px #b58b3a22);
     }
     .lb-red-gradient {
-      background-image:linear-gradient(90deg,#ffd4d4 0%,#f28a91 30%,#a65360 60%,#efa0ae 82%,#ffd4d4 100%)!important;
+      background-image:linear-gradient(90deg,#c98288 0%,#a95c68 30%,#713b4c 60%,#a96775 82%,#c98288 100%)!important;
       background-size:300% 100%!important;font-weight:950;
-      filter:drop-shadow(0 0 5px #ef444466);
+      filter:drop-shadow(0 0 1px #8f354022);
     }
     @keyframes lbNameShimmer { from { background-position:0% 50%; } to { background-position:100% 50%; } }
     @keyframes lbRainbow { from { background-position:0% 50%; } to { background-position:100% 50%; } }
@@ -1362,6 +1363,7 @@ canvas { image-rendering: auto; }
       '<label>Или Telegram ID игрока</label><input id="adminPlayerId" type="text" inputmode="numeric" placeholder="Например: 123456789">'+
       '<label>Количество монет для начисления</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+
       btn('admin-coins','🪙 Выдать монеты','main')+
+      '<hr style="border-color:#334155;margin:14px 0"><b>🎟️ Боевой пропуск</b><p style="font-size:12px;color:#94a3b8">Выдаёт платную ветку боевого пропуска твоему аккаунту на текущий сезон.</p>'+btn('admin-bp-self','⭐ Выдать себе платный боевой пропуск','rarity-super')+
       '<hr style="border-color:#334155;margin:14px 0"><b>🌈 Оформление ника</b>'+
       btn('admin-rainbow','🌈 Выдать радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент ника','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент ника','rarity-legendary')+btn('admin-normal','Убрать оформление ника')+ '<hr style="border-color:#334155;margin:14px 0"><b>🖼️ Кастомные рамки аватара</b><p style="font-size:12px;color:#94a3b8">Выдавай игроку уникальную рамку: NE ADMIN, АДМИН, МОДЕРАТОР, РАЗРАБОТЧИК, VIP, ЛОХ, ОГОНЬ, ЛЁД и ТЕНЬ.</p>' + btn('admin-frame-hare','👾 Выдать рамку «NE ADMIN»','rarity-rainbow')+btn('admin-frame-admin','👑 Рамка АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ Рамка МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ Рамка РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 Рамка VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 Рамка ЛОХ','')+btn('admin-frame-fire','🔥 Рамка ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ Рамка ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 Рамка ТЕНЬ','rarity-epic')+btn('admin-frame-none','Убрать кастомную рамку')+
       '<hr style="border-color:#334155;margin:14px 0"><b>Игроки в таблице</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<div class="admin-player">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'</div>').join('') : '<p>Загрузка списка…</p>')+'</div>'+
@@ -1380,15 +1382,20 @@ canvas { image-rendering: auto; }
     if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; }
     const selected=(document.getElementById('adminPlayerSelect')||{}).value||'';
     const typed=(document.getElementById('adminPlayerId')||{}).value||'';
-    const target=typed.trim()||selected;
+    const target=action==='bp_grant_self' ? String(tg.initDataUnsafe.user.id) : (typed.trim()||selected);
     if (!/^\d{5,20}$/.test(target)) { toast('Выбери игрока или введи корректный Telegram ID'); return; }
     const amount=Number((document.getElementById('adminCoinAmount')||{}).value);
     if(action==='coins' && (!Number.isSafeInteger(amount)||amount<1||amount>100000000)){toast('Укажи число монет от 1 до 100 000 000');return;}
     try {
       const r=await fetch(API_BASE+'/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action,targetId:target,amount})});
       const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Ошибка операции');
-      toast(action==='coins'?'Монеты начислены!':action==='rainbow'?'Радужный ник выдан!':action==='frame_hare'?'Рамка «NE ADMIN» выдана!':action==='frame_none'?'Кастомная рамка убрана':'Оформление ника обновлено');
-      loadAdminPlayers();
+      if (action==='bp_grant_self') {
+        await cloudSync();
+        showAdminPanel('⭐ Платная ветка боевого пропуска выдана на текущий сезон!');
+      } else {
+        toast(action==='coins'?'Монеты начислены!':action==='rainbow'?'Радужный ник выдан!':action==='frame_hare'?'Рамка «NE ADMIN» выдана!':action==='frame_none'?'Кастомная рамка убрана':'Оформление ника обновлено');
+        loadAdminPlayers();
+      }
     } catch(e){toast(e.message||'Не удалось выполнить действие');}
   }
   function showAdEditor() {
@@ -1941,14 +1948,16 @@ function dailyInfo() {
     const name = r.name || r.username || 'Игрок';
     const paint = c => c === 'rainbow' ? ' class="lb-rainbow"' : c === 'gold_gradient' ? ' class="lb-gold-gradient"' : c === 'red_gradient' ? ' class="lb-red-gradient"' : /^#[0-9a-f]{6}$/i.test(c || '') ? ' style="color:' + c + '"' : '';
     const nameColor = r.rainbow ? 'rainbow' : r.nameColor;
-    const nm = paint(nameColor), un = paint(r.usernameColor || nameColor), sc = paint(r.scoreColor);
+    const nm = paint(nameColor), un = paint(r.usernameColor || nameColor);
+    // Оформление рекорда повторяет цвет ника игрока (включая радужный градиент).
+    const scorePaint = nameColor === 'rainbow' ? ' style="background-image:linear-gradient(90deg,#ff647c 0%,#ffb45c 18%,#e8dc62 34%,#70d58a 50%,#55c9e8 66%,#9b83f4 82%,#ff75c8 100%);background-size:280% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none"' : nameColor === 'gold_gradient' ? ' style="background-image:linear-gradient(90deg,#ffe6a0,#d6ad55,#fff0bd,#b98738);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none"' : nameColor === 'red_gradient' ? ' style="background-image:linear-gradient(90deg,#ff9aa4,#d45a70,#ffb1a8);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none"' : /^#[0-9a-f]{6}$/i.test(nameColor || '') ? ' style="color:' + nameColor + ';-webkit-text-fill-color:' + nameColor + ';text-shadow:none"' : ' style="color:#d7bd78;-webkit-text-fill-color:#d7bd78;text-shadow:none"';
     const frameName = r.frame || (me && save.bp ? save.bp.bpFrame : '');
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';
     return '<div class="lb-row' + (me ? ' me' : '') + frame + '"><div class="lb-rank">' + rank + '</div>' +
       '<div class="lb-avatar-wrap' + (r.frame ? ' frame-' + esc(r.frame) : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
       (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">n</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD'}[r.frame] || '') + '</span>' : '')) + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
-      '<div class="lb-score"><small' + sc + '>🚆 ' + fmt(r.score || 0) + ' км</small><small' + sc + '>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><b' + sc + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
+      '<div class="lb-score"><small' + scorePaint + '>🚆 ' + fmt(r.score || 0) + ' км</small><small' + scorePaint + '>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><b' + scorePaint + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
 
   ensureHareTypewriter();
@@ -2032,6 +2041,7 @@ function dailyInfo() {
     else if (act === 'admin-panel') showAdminPanel();
     else if (act === 'admin-refresh') { adminPlayersLoaded=false; loadAdminPlayers(); }
     else if (act === 'admin-coins') adminAction('coins');
+    else if (act === 'admin-bp-self') adminAction('bp_grant_self');
     else if (act === 'admin-rainbow') adminAction('rainbow');
     else if (act === 'admin-gold-gradient') adminAction('gold_gradient');
     else if (act === 'admin-red-gradient') adminAction('red_gradient');

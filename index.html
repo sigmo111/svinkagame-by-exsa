@@ -1280,41 +1280,26 @@ canvas { image-rendering: auto; }
     return '<div style="margin:12px 0;padding:12px;border:2px solid #38bdf8;border-radius:12px;background:rgba(14,165,233,.12);text-align:center"><b style="color:#7dd3fc">📺 Награда за просмотр рекламы</b><p style="margin:6px 0 10px;font-size:13px;line-height:1.4">Посмотри рекламу до конца и получи <b>1 щит на следующий забег на поезде</b>: усиленная защита на первые <b>10 секунд</b>. Кошки и мопсы за рекламу не выдаются.</p>' + btn('ad-reward','📺 Смотреть рекламу и получить щит','main') + '</div>';
   }
   let customAd = {};
+  try { customAd = JSON.parse(localStorage.getItem('sapsan_custom_ad') || '{}') || {}; } catch (e) { customAd = {}; } // fallback до загрузки общей рекламы
   function adEsc(v) { return String(v || '').replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]); }); }
   function safeAdUrl(v) { try { const u = new URL(String(v || '').trim()); return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : ''; } catch(e) { return ''; } }
   function customAdCard() {
     const url = safeAdUrl(customAd.url);
-    const imageSrc = customAd.imageUrl || customAd.image || '';
-    if (!customAd.title && !customAd.text && !imageSrc) return '';
-    return '<div class="custom-ad-card">' + (imageSrc ? '<img src="'+adEsc(imageSrc)+'" alt="Реклама">' : '') +
+    if (!customAd.title && !customAd.text && !customAd.image) return '';
+    return '<div class="custom-ad-card">' + (customAd.image ? '<img src="'+customAd.image+'" alt="Реклама">' : '') +
       '<h3>'+adEsc(customAd.title || 'Наш канал')+'</h3><p>'+adEsc(customAd.text || 'Подписывайся!')+'</p>' +
       (url ? '<a class="custom-ad-open" href="'+adEsc(url)+'" target="_blank" rel="noopener noreferrer">'+adEsc(customAd.button || 'Открыть канал')+' ↗</a>' : '<div style="font-size:12px;color:#fbbf24">Ссылка на рекламу пока не указана</div>') + '</div>';
   }
-  async function loadSharedAd() {
-    try {
-      const response = await fetch(API_BASE + '/api/ad', { cache: 'no-store' });
-      if (!response.ok) throw new Error('ad load failed');
-      const data = await response.json();
-      if (!data.enabled) customAd = {};
-      else customAd = {
-        title: data.title || '', text: data.text || '', url: data.link || '',
-        button: data.buttonText || 'Подробнее', image: '',
-        imageUrl: data.image ? API_BASE + data.image : ''
-      };
-      if (mode === 'menu') showMenu();
-    } catch (e) { console.warn('Не удалось загрузить общую рекламу', e); }
-  }
   function showAdEditor() {
     mode = 'menu'; backTo = 'menu';
-    const previewImage = customAd.image || customAd.imageUrl || '';
-    show('<h2>📢 Настройка рекламы</h2><p style="font-size:12px;color:#94a3b8;margin:6px 0 10px">Реклама сохраняется на сервере и показывается всем игрокам. Изменять её может только администратор.</p>' +
+    show('<h2>📢 Настройка рекламы</h2><p style="font-size:12px;color:#94a3b8;margin:6px 0 10px">Добавь изображение, текст и ссылку. Реклама сохранится на сервере и появится у всех игроков. Менять её может администратор игры.</p>' +
       '<div class="ad-editor"><label>Заголовок</label><input id="adTitle" type="text" maxlength="60" placeholder="Например: Наш Telegram-канал" value="'+adEsc(customAd.title)+'">' +
       '<label>Текст рекламы</label><textarea id="adText" maxlength="240" placeholder="Коротко расскажи о канале...">'+adEsc(customAd.text)+'</textarea>' +
       '<label>Ссылка на канал или страницу</label><input id="adUrl" type="url" maxlength="300" placeholder="https://t.me/your_channel" value="'+adEsc(customAd.url)+'">' +
       '<label>Текст кнопки</label><input id="adButton" type="text" maxlength="32" placeholder="Открыть канал" value="'+adEsc(customAd.button || 'Открыть канал')+'">' +
-      '<label>Фотография / баннер</label><input id="adImageFile" type="file" accept="image/png,image/jpeg,image/webp"><img id="adPreview" class="ad-preview" alt="Предпросмотр" '+(previewImage ? 'src="'+adEsc(previewImage)+'" style="display:block"' : '')+'>' +
-      '<p style="font-size:11px;color:#94a3b8;margin-top:8px">JPG, PNG или WebP. Фото будет храниться в закрытом Telegram-канале. Максимум 2 МБ.</p></div>' +
-      btn('ad-save','💾 Сохранить для всех игроков','main') + btn('ad-clear','🗑️ Удалить рекламу') + btn('menu','Назад','') );
+      '<label>Фотография / баннер</label><input id="adImageFile" type="file" accept="image/png,image/jpeg,image/webp"><img id="adPreview" class="ad-preview" alt="Предпросмотр" '+(customAd.image ? 'src="'+customAd.image+'" style="display:block"' : '')+'>' +
+      '<p style="font-size:11px;color:#94a3b8;margin-top:8px">Поддерживаются JPG, PNG и WebP. Изображение автоматически уменьшается, чтобы не перегружать игру.</p></div>' +
+      btn('ad-save','💾 Сохранить рекламу','main') + btn('ad-clear','🗑️ Удалить рекламу') + btn('menu','Назад','') );
   }
   async function loadAdImage(file) {
     if (!file) return;
@@ -1760,6 +1745,34 @@ function dailyInfo() {
   // ===== Таблица лидеров =====
   // Пусто = тот же сервер, что отдаёт эту страницу (server.js). Если игра лежит на другом хосте: 'https://твой-сервер.com'
   const API_BASE = 'https://sapsan-game-api.nzabolotnev351.workers.dev';
+  function loadSharedAd() {
+    fetch(API_BASE + '/api/ad').then(r => r.ok ? r.json() : Promise.reject()).then(data => {
+      if (!data || !data.active) { customAd = {}; }
+      else { customAd = { title: data.title || '', text: data.text || '', url: data.url || '', button: data.button || 'Открыть канал', image: data.image ? API_BASE + data.image : '' }; }
+      try { localStorage.setItem('sapsan_custom_ad', JSON.stringify(customAd)); } catch(e) {}
+      if (mode === 'menu') showMenu();
+    }).catch(() => {});
+  }
+  function adDataUrlToBlob(dataUrl) {
+    if (!dataUrl || !/^data:image\/jpeg;base64,/.test(dataUrl)) return null;
+    const raw = atob(dataUrl.split(',')[1]); const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/jpeg' });
+  }
+  async function saveSharedAd() {
+    if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return false; }
+    const form = new FormData();
+    form.append('initData', tg.initData);
+    form.append('title', customAd.title || ''); form.append('text', customAd.text || '');
+    form.append('url', customAd.url || ''); form.append('button', customAd.button || 'Открыть канал');
+    const blob = adDataUrlToBlob(customAd.image);
+    if (blob) form.append('image', blob, 'sapsan-ad.jpg');
+    const response = await fetch(API_BASE + '/api/ad', { method: 'POST', body: form });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Ошибка сохранения');
+    loadSharedAd(); return true;
+  }
+  loadSharedAd();
   const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   let lastSubmittedTrain = 0, lastSubmittedEscape = 0, topToken = 0;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1827,7 +1840,6 @@ function dailyInfo() {
     fetch(API_BASE + '/api/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})}).catch(()=>{});
   }
   sendPresence(); setInterval(sendPresence,60000);
-  loadSharedAd();
 
 
   screen.addEventListener('change', function(e) {
@@ -1874,24 +1886,9 @@ function dailyInfo() {
       customAd.url = (document.getElementById('adUrl') || {}).value || '';
       customAd.button = (document.getElementById('adButton') || {}).value || 'Открыть канал';
       if (customAd.url && !safeAdUrl(customAd.url)) { toast('Укажи корректную ссылку с https://'); return; }
-      if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; }
-      const saveButton = screen.querySelector('[data-act="ad-save"]');
-      if (saveButton) saveButton.disabled = true;
-      fetch(API_BASE + '/api/ad', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        initData: tg.initData, title: customAd.title, text: customAd.text,
-        buttonText: customAd.button, link: customAd.url, imageData: customAd.image || null
-      }) }).then(async function(r) {
-        const data = await r.json().catch(function(){ return {}; });
-        if (!r.ok) throw new Error(data.error || 'Не удалось сохранить рекламу');
-        customAd.image = ''; await loadSharedAd(); toast('Реклама опубликована для всех игроков!'); showMenu();
-      }).catch(function(e) { toast(e.message || 'Ошибка сохранения рекламы'); if (saveButton) saveButton.disabled = false; });
+      saveSharedAd().then(function(ok) { if (ok) { toast('Реклама сохранена для всех игроков!'); showMenu(); } }).catch(function(e) { toast(e.message || 'Не удалось сохранить рекламу'); });
     }
-    else if (act === 'ad-clear') {
-      if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; }
-      fetch(API_BASE + '/api/ad', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: tg.initData }) })
-        .then(async function(r) { const data = await r.json().catch(function(){ return {}; }); if (!r.ok) throw new Error(data.error || 'Не удалось удалить рекламу'); customAd = {}; toast('Общая реклама удалена'); showMenu(); })
-        .catch(function(e) { toast(e.message || 'Ошибка удаления рекламы'); });
-    }
+    else if (act === 'ad-clear') { if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; } const fd = new FormData(); fd.append('initData', tg.initData); fd.append('action', 'delete'); fetch(API_BASE + '/api/ad', {method:'POST', body:fd}).then(async r => { const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error || 'Ошибка удаления'); customAd={}; localStorage.removeItem('sapsan_custom_ad'); toast('Общая реклама удалена'); showMenu(); }).catch(e=>toast(e.message || 'Не удалось удалить рекламу')); }
     else if (act === 'gym-buy') { const up = UPGRADES[id]; if (up) { const lv = Number(save[id]) || 0, cost = up.prices[lv]; if (cost && save.coins >= cost) { save.coins -= cost; save[id] = lv + 1; persist(); haptic('medium'); } } showGym(); }
     else if (act === 'train') { if (save.trainOwned.includes(id)) save.trainSkin=id; persist(); showTrains(); }
     else if (act === 'back') { if (backTo === 'over') showOver(); else if (backTo === 'escape-over') showEscapeOver(); else { mode = 'menu'; showMenu(); } }

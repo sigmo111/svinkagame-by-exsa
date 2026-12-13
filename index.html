@@ -1316,7 +1316,7 @@ canvas { image-rendering: auto; }
       '<h3>'+adEsc(customAd.title || 'Наш канал')+'</h3><p>'+adEsc(customAd.text || 'Подписывайся!')+'</p>' +
       (url ? '<a class="custom-ad-open" href="'+adEsc(url)+'" target="_blank" rel="noopener noreferrer">'+adEsc(customAd.button || 'Открыть канал')+' ↗</a>' : '<div style="font-size:12px;color:#fbbf24">Ссылка на рекламу пока не указана</div>') + '</div>';
   }
-  function isAdAdmin() { return !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id) === '9178278608'); }
+  function isAdAdmin() { return !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id) === '6276037050'); }
   let adminPlayers = [], adminPlayersLoaded = false;
   function showAdminPanel(message) {
     if (!isAdAdmin()) { toast('Панель доступна только администратору'); return; }
@@ -1861,7 +1861,7 @@ function dailyInfo() {
   function lbRow(r, rank, me) {
     const name = r.name || r.username || 'Игрок';
     const paint = c => c === 'rainbow' ? ' class="lb-rainbow"' : /^#[0-9a-f]{6}$/i.test(c || '') ? ' style="color:' + c + '"' : '';
-    const nameColor = r.rainbow ? 'rainbow' : r.nameColor;
+    const nameColor = (r.rainbow || r.nameColor === 'rainbow') ? 'rainbow' : r.nameColor;
     const nm = paint(nameColor), un = paint(r.usernameColor || nameColor), sc = paint(r.scoreColor);
     const frameName = r.frame || (me && save.bp ? save.bp.bpFrame : '');
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';

@@ -658,7 +658,7 @@ canvas { image-rendering: auto; }
     .lb-avatar-wrap{position:relative;width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;margin-right:8px}
     .lb-avatar-wrap .lb-av{width:42px;height:42px;margin:0;position:relative;z-index:1}
     .lb-avatar-wrap.frame-hare{border:3px solid transparent;border-radius:50%;background:conic-gradient(#ff4d6d,#ffd166,#06d6a0,#4cc9f0,#9b5de5,#ff4d6d) border-box;box-shadow:0 0 12px #c084fc}
-    .lb-avatar-wrap.frame-hare:before{content:'🐰';position:absolute;top:-14px;left:8px;font-size:15px;z-index:2;filter:drop-shadow(0 1px 2px #000)}
+    .lb-avatar-wrap.frame-hare:before{content:'👾';position:absolute;top:-14px;left:8px;font-size:15px;z-index:2;filter:drop-shadow(0 1px 2px #000)}
     .lb-frame-caption{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font-size:8px;font-weight:1000;letter-spacing:1px;color:#f9a8d4;text-shadow:0 1px 4px #000;white-space:nowrap;z-index:3}
     .lb-frame-typing{display:inline-block;min-width:28px;color:#f0abfc;font-size:9px;font-weight:900;letter-spacing:.5px;animation:lbTypeBlink .8s steps(2,end) infinite}
     @keyframes lbTypeBlink{50%{opacity:.45}}
@@ -1356,7 +1356,7 @@ canvas { image-rendering: auto; }
       '<label>Количество монет для начисления</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+
       btn('admin-coins','🪙 Выдать монеты','main')+
       '<hr style="border-color:#334155;margin:14px 0"><b>🌈 Оформление ника</b>'+
-      btn('admin-rainbow','🌈 Выдать радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент ника','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент ника','rarity-legendary')+btn('admin-normal','Убрать оформление ника')+ '<hr style="border-color:#334155;margin:14px 0"><b>🖼️ Кастомные рамки аватара</b><p style="font-size:12px;color:#94a3b8">Выдавай игроку уникальную рамку: ХАРЕ, АДМИН, МОДЕРАТОР, РАЗРАБОТЧИК, VIP, ЛОХ, ОГОНЬ, ЛЁД и ТЕНЬ.</p>' + btn('admin-frame-hare','🐰 Выдать рамку «ХАРЕ»','rarity-rainbow')+btn('admin-frame-admin','👑 Рамка АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ Рамка МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ Рамка РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 Рамка VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 Рамка ЛОХ','')+btn('admin-frame-fire','🔥 Рамка ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ Рамка ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 Рамка ТЕНЬ','rarity-epic')+btn('admin-frame-none','Убрать кастомную рамку')+
+      btn('admin-rainbow','🌈 Выдать радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент ника','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент ника','rarity-legendary')+btn('admin-normal','Убрать оформление ника')+ '<hr style="border-color:#334155;margin:14px 0"><b>🖼️ Кастомные рамки аватара</b><p style="font-size:12px;color:#94a3b8">Выдавай игроку уникальную рамку: NE ADMIN, АДМИН, МОДЕРАТОР, РАЗРАБОТЧИК, VIP, ЛОХ, ОГОНЬ, ЛЁД и ТЕНЬ.</p>' + btn('admin-frame-hare','👾 Выдать рамку «NE ADMIN»','rarity-rainbow')+btn('admin-frame-admin','👑 Рамка АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ Рамка МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ Рамка РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 Рамка VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 Рамка ЛОХ','')+btn('admin-frame-fire','🔥 Рамка ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ Рамка ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 Рамка ТЕНЬ','rarity-epic')+btn('admin-frame-none','Убрать кастомную рамку')+
       '<hr style="border-color:#334155;margin:14px 0"><b>Игроки в таблице</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<div class="admin-player">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'</div>').join('') : '<p>Загрузка списка…</p>')+'</div>'+
       btn('admin-refresh','↻ Обновить список')+'</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
     if (!adminPlayersLoaded) loadAdminPlayers();
@@ -1380,7 +1380,7 @@ canvas { image-rendering: auto; }
     try {
       const r=await fetch(API_BASE+'/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action,targetId:target,amount})});
       const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Ошибка операции');
-      toast(action==='coins'?'Монеты начислены!':action==='rainbow'?'Радужный ник выдан!':action==='frame_hare'?'Рамка «ХАРЕ» выдана!':action==='frame_none'?'Кастомная рамка убрана':'Оформление ника обновлено');
+      toast(action==='coins'?'Монеты начислены!':action==='rainbow'?'Радужный ник выдан!':action==='frame_hare'?'Рамка «NE ADMIN» выдана!':action==='frame_none'?'Кастомная рамка убрана':'Оформление ника обновлено');
       loadAdminPlayers();
     } catch(e){toast(e.message||'Не удалось выполнить действие');}
   }
@@ -1920,7 +1920,7 @@ function dailyInfo() {
     if (hareTypewriterTimer) return;
     let index = 0, deleting = false;
     hareTypewriterTimer = setInterval(function() {
-      const word = 'ХАРЕ';
+      const word = 'ne admin';
       document.querySelectorAll('.lb-frame-typing').forEach(function(el) {
         el.textContent = word.slice(0, Math.max(1, index));
       });
@@ -1939,7 +1939,7 @@ function dailyInfo() {
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';
     return '<div class="lb-row' + (me ? ' me' : '') + frame + '"><div class="lb-rank">' + rank + '</div>' +
       '<div class="lb-avatar-wrap' + (r.frame ? ' frame-' + esc(r.frame) : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
-      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">Х</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD'}[r.frame] || '') + '</span>' : '')) + '</div>' +
+      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">n</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD'}[r.frame] || '') + '</span>' : '')) + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
       '<div class="lb-score"><small' + sc + '>🚆 ' + fmt(r.score || 0) + ' км</small><br><small' + sc + '>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><br><b' + sc + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }

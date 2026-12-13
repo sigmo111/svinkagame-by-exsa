@@ -1861,7 +1861,7 @@ function dailyInfo() {
   function lbRow(r, rank, me) {
     const name = r.name || r.username || 'Игрок';
     const paint = c => c === 'rainbow' ? ' class="lb-rainbow"' : /^#[0-9a-f]{6}$/i.test(c || '') ? ' style="color:' + c + '"' : '';
-    const nameColor = (r.rainbow || r.nameColor === 'rainbow') ? 'rainbow' : r.nameColor;
+    const nameColor = r.rainbow ? 'rainbow' : r.nameColor;
     const nm = paint(nameColor), un = paint(r.usernameColor || nameColor), sc = paint(r.scoreColor);
     const frameName = r.frame || (me && save.bp ? save.bp.bpFrame : '');
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';

@@ -636,6 +636,14 @@ canvas { image-rendering: auto; }
 /* Мини-кнопка в строке пропуска */
 .screen button.pass-mini { width: auto !important; max-width: none !important; min-height: 0 !important; padding: 4px 10px !important; font-size: 11px !important; border-radius: 8px !important; white-space: nowrap; }
 
+    .lb-avatar-wrap{position:relative;width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;margin-right:8px}
+    .lb-avatar-wrap .lb-av{width:42px;height:42px;margin:0;position:relative;z-index:1}
+    .lb-avatar-wrap.frame-hare{border:3px solid transparent;border-radius:50%;background:conic-gradient(#ff4d6d,#ffd166,#06d6a0,#4cc9f0,#9b5de5,#ff4d6d) border-box;box-shadow:0 0 12px #c084fc}
+    .lb-avatar-wrap.frame-hare:before{content:'🐰';position:absolute;top:-14px;left:8px;font-size:15px;z-index:2;filter:drop-shadow(0 1px 2px #000)}
+    .lb-frame-caption{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font-size:8px;font-weight:1000;letter-spacing:1px;color:#f9a8d4;text-shadow:0 1px 4px #000;white-space:nowrap;z-index:3}
+    .lb-frame-typing{display:inline-block;min-width:28px;color:#f0abfc;font-size:9px;font-weight:900;letter-spacing:.5px;animation:lbTypeBlink .8s steps(2,end) infinite}
+    @keyframes lbTypeBlink{50%{opacity:.45}}
+
     .custom-ad-card{margin:14px auto;padding:12px;max-width:520px;border:1px solid rgba(56,189,248,.55);border-radius:16px;background:linear-gradient(135deg,rgba(15,23,42,.98),rgba(30,41,59,.94));box-shadow:0 8px 26px rgba(0,0,0,.28);text-align:left;overflow:hidden}
     .custom-ad-card img{display:block;width:100%;max-height:190px;object-fit:cover;border-radius:11px;margin-bottom:10px}
     .custom-ad-card h3{font-size:17px;margin:2px 0 6px;color:#f8fafc}.custom-ad-card p{font-size:13px;line-height:1.45;color:#cbd5e1;margin-bottom:10px}
@@ -644,6 +652,7 @@ canvas { image-rendering: auto; }
     .ad-editor label{display:block;color:#cbd5e1;font-size:12px;font-weight:800;margin:10px 0 5px}
     .ad-editor input[type=text],.ad-editor input[type=url],.ad-editor textarea{width:100%;padding:11px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#fff;font:inherit;font-size:14px;user-select:text;-webkit-user-select:text}
     .ad-editor textarea{min-height:72px;resize:vertical}.ad-editor input[type=file]{width:100%;font-size:12px;color:#cbd5e1}
+    .admin-panel{max-width:560px;margin:10px auto;padding:14px;border:1px solid rgba(168,85,247,.55);border-radius:15px;background:rgba(15,23,42,.96);text-align:left}.admin-panel label{display:block;color:#cbd5e1;font-size:12px;font-weight:800;margin:10px 0 5px}.admin-panel input,.admin-panel select{width:100%;padding:11px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#fff;font:inherit;font-size:14px;user-select:text;-webkit-user-select:text}.admin-player{padding:8px;margin:5px 0;border:1px solid #334155;border-radius:8px;font-size:12px;color:#cbd5e1}
     .ad-preview{width:100%;max-height:170px;object-fit:cover;border-radius:10px;margin-top:8px;display:none}
 
 </style>
@@ -1297,6 +1306,45 @@ canvas { image-rendering: auto; }
       (url ? '<a class="custom-ad-open" href="'+adEsc(url)+'" target="_blank" rel="noopener noreferrer">'+adEsc(customAd.button || 'Открыть канал')+' ↗</a>' : '<div style="font-size:12px;color:#fbbf24">Ссылка на рекламу пока не указана</div>') + '</div>';
   }
   function isAdAdmin() { return !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id) === '9178278608'); }
+  let adminPlayers = [], adminPlayersLoaded = false;
+  function showAdminPanel(message) {
+    if (!isAdAdmin()) { toast('Панель доступна только администратору'); return; }
+    mode = 'menu'; backTo = 'menu';
+    const options = adminPlayers.map(p => '<option value="'+adEsc(p.id)+'">'+adEsc(p.name || 'Игрок')+(p.username ? ' (@'+adEsc(p.username)+')' : '')+' · ID '+adEsc(p.id)+'</option>').join('');
+    show('<h1>🛠️ Панель администратора</h1><p style="font-size:12px;color:#94a3b8">Изменения применяются на сервере и сохраняются у выбранного игрока.</p>' +
+      '<div class="admin-panel"><label>Игрок из таблицы лидеров</label><select id="adminPlayerSelect"><option value="">— выбери игрока —</option>'+options+'</select>'+
+      '<label>Или Telegram ID игрока</label><input id="adminPlayerId" type="text" inputmode="numeric" placeholder="Например: 123456789">'+
+      '<label>Количество монет для начисления</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+
+      btn('admin-coins','🪙 Выдать монеты','main')+
+      '<hr style="border-color:#334155;margin:14px 0"><b>🌈 Оформление ника</b>'+
+      btn('admin-rainbow','🌈 Выдать радужный ник','rarity-rainbow')+btn('admin-normal','Убрать радужный ник')+ '<hr style="border-color:#334155;margin:14px 0"><b>🖼️ Кастомные рамки аватара</b><p style="font-size:12px;color:#94a3b8">Рамка «ХАРЕ» с анимированной подписью под аватаром.</p>' + btn('admin-frame-hare','🐰 Выдать рамку «ХАРЕ»','rarity-rainbow')+btn('admin-frame-none','Убрать кастомную рамку')+
+      '<hr style="border-color:#334155;margin:14px 0"><b>Игроки в таблице</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<div class="admin-player">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'</div>').join('') : '<p>Загрузка списка…</p>')+'</div>'+
+      btn('admin-refresh','↻ Обновить список')+'</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
+    if (!adminPlayersLoaded) loadAdminPlayers();
+  }
+  function loadAdminPlayers() {
+    if (!isAdAdmin() || !tg || !tg.initData) return;
+    fetch(API_BASE + '/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action:'list'})})
+      .then(r=>r.ok?r.json():r.json().then(d=>Promise.reject(new Error(d.error||'Ошибка загрузки'))))
+      .then(d=>{ adminPlayers=Array.isArray(d.players)?d.players:[]; adminPlayersLoaded=true; if(mode==='menu') showAdminPanel(); })
+      .catch(e=>toast(e.message||'Не удалось загрузить игроков'));
+  }
+  async function adminAction(action) {
+    if (!isAdAdmin()) { toast('Нет доступа'); return; }
+    if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; }
+    const selected=(document.getElementById('adminPlayerSelect')||{}).value||'';
+    const typed=(document.getElementById('adminPlayerId')||{}).value||'';
+    const target=typed.trim()||selected;
+    if (!/^\d{5,20}$/.test(target)) { toast('Выбери игрока или введи корректный Telegram ID'); return; }
+    const amount=Number((document.getElementById('adminCoinAmount')||{}).value);
+    if(action==='coins' && (!Number.isSafeInteger(amount)||amount<1||amount>100000000)){toast('Укажи число монет от 1 до 100 000 000');return;}
+    try {
+      const r=await fetch(API_BASE+'/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action,targetId:target,amount})});
+      const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Ошибка операции');
+      toast(action==='coins'?'Монеты начислены!':action==='rainbow'?'Радужный ник выдан!':action==='frame_hare'?'Рамка «ХАРЕ» выдана!':action==='frame_none'?'Кастомная рамка убрана':'Оформление ника обновлено');
+      loadAdminPlayers();
+    } catch(e){toast(e.message||'Не удалось выполнить действие');}
+  }
   function showAdEditor() {
     if (!isAdAdmin()) { toast('Редактор рекламы доступен только администратору'); return; }
     mode = 'menu'; backTo = 'menu';
@@ -1334,7 +1382,7 @@ canvas { image-rendering: auto; }
       (started ? btn('resume', 'Продолжить', 'main') : '') +
       btn('start', started ? 'Новая игра: крыша поезда' : '🐷 Игра 1: Побег на поезде', started ? '' : 'main') +
       btn('escape-start', '🚗 Игра 2: Побег от машины', 'main') +
-      btn('duel', '⚔️ Онлайн-дуэль' + (save.duel && save.duel.w ? ' · побед ' + save.duel.w : ''), 'btn-online') + btn('pass', '🎟️ Боевой пропуск', 'btn-gold') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + customAdCard() + (isAdAdmin() ? btn('ad-editor','📢 Настроить свою рекламу') : '') + adRewardPanel());
+      btn('duel', '⚔️ Онлайн-дуэль' + (save.duel && save.duel.w ? ' · побед ' + save.duel.w : ''), 'btn-online') + btn('pass', '🎟️ Боевой пропуск', 'btn-gold') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + customAdCard() + (isAdAdmin() ? btn('admin-panel','🛠️ Панель администратора','btn-gold') + btn('ad-editor','📢 Настроить свою рекламу') : '') + adRewardPanel());
     refreshOnlineCount();
   }
   function startEscape() {
@@ -1467,6 +1515,7 @@ function allItems() {
         (ok ? '' : '<div style="height:7px;border-radius:5px;background:#0f172a;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#f472b6,#facc15)"></div></div><div style="font-size:10px;color:#94a3b8;margin-top:3px">' + fmt(cur) + ' / ' + fmt(pr[1]) + '</div>') + '</div>';
     });
     show(h + btn('back', 'Назад', 'main'));
+        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
   }
   function questReady() { const q = ensureQuests(); return q.list.filter((x, i) => !q.claimed[i] && (q.prog[x.stat] || 0) >= x.target).length; }
   function questMenuText() { const r = questReady(); return '📋 Задания' + (r ? ' · готово: ' + r : ''); }
@@ -1483,6 +1532,7 @@ function allItems() {
     });
     if (q.bonus) h += '<p style="color:#fbbf24;font-weight:800">🎁 Бонус за все задания получен — бесплатный прокрут!</p>';
     show(h + btn('back', 'Назад', 'main'));
+        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
   }
   function claimQuest(i) {
     const q = ensureQuests(), x = q.list[i];
@@ -1807,8 +1857,8 @@ function dailyInfo() {
     const frameName = r.frame || (me && save.bp ? save.bp.bpFrame : '');
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';
     return '<div class="lb-row' + (me ? ' me' : '') + frame + '"><div class="lb-rank">' + rank + '</div>' +
-      '<div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
-      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' +
+      '<div class="lb-avatar-wrap' + (r.frame === 'hare' ? ' frame-hare' : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
+      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption">ХАРЕ <span class="lb-frame-typing" data-type="х_ ха_ хар_ харе">х_</span></span>' : '') + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
       '<div class="lb-score"><small' + sc + '>🚆 ' + fmt(r.score || 0) + ' км</small><br><small' + sc + '>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><br><b' + sc + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
@@ -1830,6 +1880,7 @@ function dailyInfo() {
         h += '</div>';
         if (!tg || !tg.initData) h += '<p style="font-size:12px;color:#94a3b8">Открой игру в Telegram, чтобы попасть в таблицу</p>';
         show(h + btn('back', 'Назад', 'main'));
+        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
       })
       .catch(function() {
         if (token !== topToken || mode !== 'menu') return;
@@ -1888,6 +1939,13 @@ function dailyInfo() {
     else if (act === 'spin-paid') doSpin(false);
     else if (act === 'ad-reward') watchRewardAd();
     else if (act === 'ad-editor') showAdEditor();
+    else if (act === 'admin-panel') showAdminPanel();
+    else if (act === 'admin-refresh') { adminPlayersLoaded=false; loadAdminPlayers(); }
+    else if (act === 'admin-coins') adminAction('coins');
+    else if (act === 'admin-rainbow') adminAction('rainbow');
+    else if (act === 'admin-normal') adminAction('normal');
+    else if (act === 'admin-frame-hare') adminAction('frame_hare');
+    else if (act === 'admin-frame-none') adminAction('frame_none');
     else if (act === 'ad-save') {
       if (!isAdAdmin()) { toast('Нет доступа к редактору рекламы'); showMenu(); return; }
       customAd.title = (document.getElementById('adTitle') || {}).value || '';
@@ -2179,6 +2237,7 @@ function dailyInfo() {
         '</div></div>' +
       '<p style="font-size:11px;color:#a5b4fc">🌈 Радужные скины и рамки доступны только в платной ветке. Их нельзя купить за монеты или получить из рулетки.</p>';
     show(h + btn('back', 'Назад', 'main'));
+        document.querySelectorAll('.lb-frame-typing').forEach(function(el){ var words=(el.getAttribute('data-type')||'х_ ха_ хар_ харе').split(' '),i=0; setInterval(function(){ if(!document.body.contains(el)) return; el.textContent=words[i++%words.length]; },650); });
     screen.classList.add('theme-gold');
     const tr = document.getElementById('passTrack');
     tr.scrollLeft = keepScroll !== null ? keepScroll : Math.max(0, level - 1) * (CW + 6);

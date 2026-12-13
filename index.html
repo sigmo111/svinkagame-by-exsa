@@ -566,6 +566,53 @@ body {
   .action-btn { min-height:48px; padding:6px 4px; }
 }
 
+
+/* ===== Боевой пропуск: золото ===== */
+.screen button.btn-gold{background:linear-gradient(110deg,#fbbf24,#b45309);border-color:#fde047;color:#2a1600;box-shadow:0 5px 18px rgba(245,158,11,.35),inset 0 1px rgba(255,255,255,.4)}
+.screen.theme-gold{background:radial-gradient(ellipse at 50% 0%,rgba(250,204,21,.22),transparent 52%),rgba(12,9,3,.97)}
+.screen.theme-gold h1{color:#facc15;text-shadow:0 4px 26px rgba(250,204,21,.4)}
+.screen.theme-gold button.main{background:linear-gradient(110deg,#fbbf24,#b45309);border-color:#fde047;color:#2a1600;box-shadow:0 5px 18px rgba(245,158,11,.3),inset 0 1px rgba(255,255,255,.4)}
+/* ===== Онлайн: ледяной циан ===== */
+.screen button.btn-online,.duel-screen button.dz-split{background:linear-gradient(115deg,#1d4ed8 0%,#3b82f6 47%,#fff 47%,#fff 49%,#ef4444 49%,#b91c1c 100%);border-color:#e0e7ff;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);box-shadow:0 5px 18px rgba(99,102,241,.4),inset 0 1px rgba(255,255,255,.3)}
+.duel-screen{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));overflow-y:auto;text-align:center;color:#e0f7ff;background:radial-gradient(ellipse at 50% 0%,rgba(34,211,238,.24),transparent 55%),radial-gradient(ellipse at 50% 110%,rgba(37,99,235,.28),transparent 55%),rgba(2,9,20,.985)}
+.duel-screen.show{display:flex}
+.duel-screen.modal{background:rgba(2,9,20,.86)}
+.duel-screen button{width:100%;max-width:300px;min-height:46px;border-radius:13px;font-weight:800;font-size:14px;color:#fff;cursor:pointer}
+.dz-badge{padding:5px 14px;border-radius:20px;border:1px solid rgba(103,232,249,.5);background:rgba(6,182,212,.14);color:#67e8f9;font-size:12px;font-weight:800}
+.dz-h{font-size:clamp(24px,6.5vw,32px);line-height:1.1;color:#a5f3fc;text-shadow:0 4px 24px rgba(34,211,238,.4)}
+.dz-h.dz-win{color:#facc15;text-shadow:0 4px 28px rgba(250,204,21,.5)}
+.dz-h.dz-lose{color:#fb7185;text-shadow:0 4px 24px rgba(251,113,133,.4)}
+.dz-arena{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:380px}
+.dz-card{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:16px;background:linear-gradient(160deg,rgba(14,48,72,.8),rgba(8,20,38,.9));border:1px solid rgba(103,232,249,.28)}
+.dz-card b{max-width:100%;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dz-card small{font-size:11px;color:#7dd3fc;min-height:14px}
+.dz-av{position:relative;width:72px;height:72px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;background:linear-gradient(135deg,#0891b2,#4f46e5);border:3px solid #22d3ee;box-shadow:0 0 18px rgba(34,211,238,.45)}
+.dz-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dz-av.scan{overflow:visible;border-color:#fb7185;background:#1e1b3a;box-shadow:0 0 18px rgba(251,113,133,.4)}
+.dz-av.scan::before,.dz-av.scan::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid rgba(251,113,133,.7);animation:dzPing 2s ease-out infinite}
+.dz-av.scan::after{animation-delay:1s}
+@keyframes dzPing{from{transform:scale(1);opacity:.9}to{transform:scale(1.9);opacity:0}}
+.dz-vs{font-size:22px;font-weight:900;color:#facc15;font-style:italic;text-shadow:0 0 14px rgba(250,204,21,.5)}
+.dz-timer{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;color:#e0f7ff}
+.dz-count{font-size:84px;line-height:1;font-weight:900;color:#22d3ee;text-shadow:0 0 34px rgba(34,211,238,.7)}
+.dz-note,.dz-online{max-width:340px;font-size:13px;line-height:1.5;color:#a5d8ec}
+.dz-online{font-size:12px;color:#7dd3fc}
+.dz-dist{font-size:16px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.dz-btn{border:1px solid #67e8f9;background:linear-gradient(110deg,#06b6d4,#2563eb);box-shadow:0 5px 18px rgba(6,182,212,.35)}
+.dz-btn.ghost{background:rgba(15,30,52,.9);border-color:rgba(148,163,184,.4);box-shadow:none}
+.dz-panel{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:320px;padding:22px 16px;border-radius:18px;background:#071426;border:1px solid rgba(103,232,249,.4)}
+.duel-hud{position:absolute;top:6px;left:8px;right:8px;z-index:6;display:none;pointer-events:none;padding:6px 10px;border-radius:12px;background:rgba(2,10,22,.8);border:1px solid rgba(103,232,249,.45);backdrop-filter:blur(4px)}
+body.duel-on .duel-hud{display:block}
+body.duel-on .loc-banner{top:80px}
+.dh-row{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:11px;font-weight:800}
+.dh-name{width:56px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a5f3fc}
+.dh-track{flex:1;height:8px;border-radius:6px;background:#0f1b2e;overflow:hidden}
+.dh-fill{height:100%;width:0;border-radius:6px;transition:width .35s linear}
+.dh-fill.me{background:linear-gradient(90deg,#06b6d4,#a5f3fc)}
+.dh-fill.opp{background:linear-gradient(90deg,#f43f5e,#fb923c)}
+.dh-val{width:80px;text-align:right;font-variant-numeric:tabular-nums;color:#fff}
+.dh-foot{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#67e8f9}
+@media (prefers-reduced-motion:reduce){.dz-av.scan::before,.dz-av.scan::after{animation:none}}
 </style>
 </head>
 <body>
@@ -595,6 +642,7 @@ body {
   <div class="canvas-wrap">
     <div class="loc-banner" id="locBanner">Ур. 1 • Ночной мегаполис</div>
     <canvas id="gameCanvas"></canvas>
+    <div class="duel-hud" id="duelHud"><div class="dh-row"><span class="dh-name">Ты</span><div class="dh-track"><div class="dh-fill me" id="dhMe"></div></div><b class="dh-val" id="dhMeV">0</b></div><div class="dh-row"><span class="dh-name" id="dhOppN">Соперник</span><div class="dh-track"><div class="dh-fill opp" id="dhOpp"></div></div><b class="dh-val" id="dhOppV">0</b></div><div class="dh-foot"><span id="dhState">⚔️ Дуэль</span><span id="dhTime">1:30</span></div></div>
   </div>
 
   <div class="stamina-panel" id="staminaPanel" aria-label="Выносливость свинок">
@@ -634,6 +682,7 @@ body {
   </div>
 
 <div class="screen" id="screen"></div>
+<div class="duel-screen" id="duelScreen"></div>
 
 <script>
   const tg = window.Telegram && window.Telegram.WebApp;
@@ -1112,10 +1161,10 @@ body {
     }
   });
 
-  restartBtn.addEventListener('click', function() { if (mode === 'escape') startEscape(); else startGame(); haptic('medium'); });
+  restartBtn.addEventListener('click', function() { if (duel.active) return; if (mode === 'escape') startEscape(); else startGame(); haptic('medium'); });
 
   const screen = document.getElementById('screen');
-  function show(html) { if (!show._keep) cancelSpin(); try { checkAchievements(); } catch (e) {} screen.innerHTML = html; screen.classList.add('show'); setDuck(false); setGrip(false); }
+  function show(html) { if (!show._keep) cancelSpin(); try { checkAchievements(); } catch (e) {} screen.classList.remove('theme-gold'); screen.innerHTML = html; screen.classList.add('show'); setDuck(false); setGrip(false); }
   function btn(act, text, cls, off) { return '<button data-act="' + act + '" class="' + (cls || '') + '"' + (off ? ' disabled' : '') + '>' + text + '</button>'; }
   const RARITY_STYLE = {
     'редкая': { color:'#e5e7eb', bg:'rgba(156,163,175,.18)', border:'#d1d5db' },
@@ -1145,7 +1194,7 @@ body {
       (started ? btn('resume', 'Продолжить', 'main') : '') +
       btn('start', started ? 'Новая игра: крыша поезда' : '🐷 Игра 1: Побег на поезде', started ? '' : 'main') +
       btn('escape-start', '🚗 Игра 2: Побег от машины', 'main') +
-      btn('pass', '🎟️ Боевой пропуск', 'main') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + adRewardPanel());
+      btn('duel', '⚔️ Онлайн-дуэль' + (save.duel && save.duel.w ? ' · побед ' + save.duel.w : ''), 'btn-online') + btn('pass', '🎟️ Боевой пропуск', 'btn-gold') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + adRewardPanel());
     refreshOnlineCount();
   }
   function startEscape() {
@@ -1555,6 +1604,7 @@ function dailyInfo() {
     persist(); haptic('success'); playTone(660, 'triangle', 0.15, 0.18); setTimeout(() => playTone(880, 'triangle', 0.2, 0.18), 120);
   }
   function showOver() {
+    if (duel.active) { duelFinishRun(); return; }
     mode = 'over-screen'; started = false; backTo = 'over'; submitScore(); persist();
     show('<h1>Поезд опустел</h1><p>Дистанция: ' + fmt(distance) + ' км<br>Заработано: 🪙 ' + earned + '<br>Рекорд: ' + fmt(bestDistance) + ' км</p>' +
       btn('start', 'Играть снова', 'main') + btn('top', '🏆 Таблица лидеров') + btn('shop', '🎨 Скины') + btn('menu', 'В меню'));
@@ -1637,6 +1687,7 @@ function dailyInfo() {
     else if (act === 'donate') showDonate();
     else if (act === 'buy') buy(id);
     else if (act === 'pass-free' || act === 'pass-prem') { claimPass(act === 'pass-prem', Number(id)); showPass(act === 'pass-prem' ? 'prem' : 'free'); }
+    else if (act === 'duel') openDuel();
     else if (act === 'start') startGame();
     else if (act === 'escape-start') startEscape();
     else if (act === 'resume') { mode = resumeMode; screen.classList.remove('show'); }
@@ -1673,13 +1724,194 @@ function dailyInfo() {
       persist(); showShop();
     }
   });
-  document.getElementById('menuBtn').addEventListener('click', showMenu);
-  document.getElementById('topBtn').addEventListener('click', showTop);
+  document.getElementById('menuBtn').addEventListener('click', function() { if (!duelGuard()) showMenu(); });
+  document.getElementById('topBtn').addEventListener('click', function() { if (!duelGuard()) showTop(); });
 
   soundBtn.addEventListener('click', function() {
     soundEnabled = !soundEnabled;
     soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
     if (soundEnabled) initAudio();
+  });
+
+
+  // ===== Онлайн-дуэль: кто проедет дальше за 90 секунд =====
+  const DUEL_LEN = 90, DUEL_FIND_MS = 20000, DUEL_REWARD = { win: 80, draw: 40, lose: 15 };
+  const duelScreen = document.getElementById('duelScreen');
+  let duelRng = null, duel = { active: false };
+  function rnd() { return duelRng ? duelRng() : Math.random(); }
+  function shuffleR(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  const duelNow = () => Date.now() + (duel.off || 0);
+  const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function duelCall(path, body) {
+    if (!tg || !tg.initData) return Promise.reject(new Error('no telegram'));
+    return api(path, body).then(r => r.ok ? r.json() : Promise.reject(new Error('http ' + r.status))).then(d => { if (d && d.now) duel.off = d.now - Date.now(); return d; });
+  }
+  function myInfo() { const u = tgUser; return { name: u ? (((u.first_name || '') + ' ' + (u.last_name || '')).trim() || u.username || 'Ты') : 'Ты', username: u && u.username, photo: u && u.photo_url }; }
+  function dzAv(p, cls) { return '<div class="dz-av ' + (cls || '') + '">' + (cls ? '<span>?</span>' : esc((p.name || '?').trim().charAt(0).toUpperCase()) + (p.photo ? '<img src="' + esc(p.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '')) + '</div>'; }
+  function dzCard(p, sub, extra) { return '<div class="dz-card">' + dzAv(p) + '<b>' + esc(p.name || 'Игрок') + '</b><small>' + sub + '</small>' + (extra || '') + '</div>'; }
+  const dzRecord = () => 'Побед: ' + ((save.duel && save.duel.w) || 0);
+  const dzSub = p => p.username ? '@' + esc(p.username) : '';
+
+  function duelClose(toMenu) {
+    clearTimeout(duel.t); clearInterval(duel.iv);
+    duel = { active: false, off: duel.off };
+    duelRng = null; document.body.classList.remove('duel-on');
+    duelScreen.classList.remove('show', 'modal'); started = false;
+    if (toMenu) showMenu();
+  }
+  function openDuel() {
+    clearTimeout(duel.t); clearInterval(duel.iv);
+    duel = { active: true, phase: 'search', off: duel.off || 0, token: Date.now(), me: myInfo(), t0: Date.now() };
+    mode = 'duel-wait'; started = false; screen.classList.remove('show'); setDuck(false); setGrip(false);
+    duelScreen.className = 'duel-screen show';
+    duelScreen.innerHTML = '<div class="dz-badge">⚔️ Онлайн-дуэль</div><h2 class="dz-h">Ищем соперника</h2>' +
+      '<div class="dz-arena">' + dzCard(duel.me, dzRecord()) + '<div class="dz-vs">VS</div><div class="dz-card"><div class="dz-av scan"><span>?</span></div><b>Поиск…</b><small>игрок из Telegram</small></div></div>' +
+      '<div class="dz-timer" id="dzT">0:00</div><p class="dz-note">Кто проедет дальше за ' + DUEL_LEN + ' секунд, тот и победил. Препятствия и повороты у вас одинаковые.</p><p class="dz-online" id="dzOn"></p>' +
+      '<button class="dz-btn ghost" data-dz="cancel">Отмена</button>';
+    fetch(API_BASE + '/api/online').then(r => r.json()).then(d => { const el = document.getElementById('dzOn'); if (el) el.textContent = 'Сейчас в игре: ' + (Number(d.online) || 0); }).catch(() => {});
+    const tk = duel.token;
+    duelCall('/api/duel/join', {}).then(d => {
+      if (duel.token !== tk) return;
+      duel.since = d.now - 2000;
+      if (d.state === 'matched') duelFound(d.match); else duelPoll();
+    }).catch(() => { if (duel.token !== tk) return; duel.offline = true; });
+    duel.iv = setInterval(function() {
+      const s = Date.now() - duel.t0, el = document.getElementById('dzT');
+      if (el) el.textContent = fmtT(s / 1000);
+      if (duel.phase !== 'search') return;
+      if ((duel.offline && s > 2500) || s > DUEL_FIND_MS) duelTimeout();
+    }, 250);
+  }
+  function duelPoll() {
+    const tk = duel.token;
+    duel.t = setTimeout(function() {
+      if (duel.token !== tk || duel.phase !== 'search') return;
+      duelCall('/api/duel/status', { since: duel.since }).then(d => {
+        if (duel.token !== tk || duel.phase !== 'search') return;
+        if (d.state === 'matched') duelFound(d.match); else duelPoll();
+      }).catch(() => duelPoll());
+    }, 1000);
+  }
+  function duelTimeout() {
+    if (duel.cancelling) return; duel.cancelling = true;
+    if (duel.offline) return duelBot();
+    duelCall('/api/duel/cancel', { since: duel.since, bot: true }).then(d => d.matched ? duelFound(d.matched) : duelBot()).catch(duelBot);
+  }
+  function duelBot() {
+    if (duel.phase !== 'search') return;
+    const seed = Math.floor(Math.random() * 1e9), r = seedRand('bot' + seed);
+    duel.bot = { rate: 2300 + r() * 1100, die: r() < 0.55 ? 35 + r() * 50 : 999, wob: r() * 6 };
+    duel.off = 0;
+    duelFound({ id: 'bot', seed: seed, startAt: Date.now() + 5000, opp: { name: 'Пигги-бот 🤖', username: null, photo: null } }, true);
+  }
+  function duelFound(m, isBot) {
+    if (duel.phase !== 'search') return;
+    clearTimeout(duel.t); clearInterval(duel.iv);
+    Object.assign(duel, { phase: 'found', id: m.id, seed: m.seed, startAt: m.startAt, opp: m.opp, vsBot: !!isBot, myDist: 0, oppDist: 0, oppDone: false, sent: 0 });
+    haptic('success'); playTone(660, 'triangle', 0.15, 0.18); setTimeout(() => playTone(990, 'triangle', 0.2, 0.18), 120);
+    duelScreen.className = 'duel-screen show';
+    duelScreen.innerHTML = '<div class="dz-badge">⚔️ Онлайн-дуэль</div><h2 class="dz-h">' + (duel.vsBot ? 'Соперник — бот' : 'Соперник найден!') + '</h2>' +
+      '<div class="dz-arena">' + dzCard(duel.me, dzRecord()) + '<div class="dz-vs">VS</div>' + dzCard(duel.opp, dzSub(duel.opp)) + '</div>' +
+      '<div class="dz-count" id="dzC">5</div><p class="dz-note">' + (duel.vsBot ? 'Живых игроков сейчас не нашлось. За бой с ботом награда меньше.' : 'Забег на ' + DUEL_LEN + ' секунд. Готовься прыгать, пригибаться и держаться!') + '</p>' +
+      '<button class="dz-btn ghost" data-dz="cancel">Выйти</button>';
+    duel.iv = setInterval(function() {
+      const left = duel.startAt - duelNow(), el = document.getElementById('dzC');
+      if (left <= 0) { clearInterval(duel.iv); startDuelRace(); return; }
+      if (el) el.textContent = Math.ceil(left / 1000);
+    }, 100);
+  }
+  function startDuelRace() {
+    duelRng = seedRand('sapsan-duel-' + duel.seed);
+    initPigs(); bossAt = Infinity; track('runs');
+    duel.phase = 'race'; started = true; mode = 'play';
+    gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН';
+    duelScreen.classList.remove('show', 'modal'); document.body.classList.add('duel-on');
+    document.getElementById('dhOppN').textContent = (duel.opp.name || 'Соперник').slice(0, 9);
+    document.getElementById('locBanner').textContent = 'ДУЭЛЬ';
+    duel.iv = setInterval(duelTick, 250);
+  }
+  function duelSend(forfeit) {
+    const id = duel.id;
+    duelCall('/api/duel/progress', { id: id, dist: duel.myDist, done: duel.phase === 'wait' ? 1 : 0, forfeit: forfeit ? 1 : 0 }).then(d => {
+      if (!duel.active || duel.id !== id) return;
+      duel.oppDist = Math.max(duel.oppDist, d.opp.dist); duel.oppDone = !!(d.opp.done || d.final);
+    }).catch(() => {});
+  }
+  function duelTick() {
+    if (duel.phase !== 'race' && duel.phase !== 'wait') return;
+    const t = (duelNow() - duel.startAt) / 1000;
+    if (duel.phase === 'race') { duel.myDist = Math.floor(distance); if (t >= DUEL_LEN) duelFinishRun(); }
+    if (duel.vsBot) {
+      const b = duel.bot, tt = Math.min(Math.max(t, 0), b.die, DUEL_LEN);
+      duel.oppDist = Math.floor(b.rate * (tt + 4 * Math.sin(tt / 4 + b.wob) - 4 * Math.sin(b.wob)));
+      duel.oppDone = t >= b.die || t >= DUEL_LEN;
+    } else if (Date.now() - duel.sent > 800) { duel.sent = Date.now(); duelSend(false); }
+    const mx = Math.max(100000, duel.myDist, duel.oppDist), diff = duel.myDist - duel.oppDist;
+    document.getElementById('dhMe').style.width = (duel.myDist / mx * 100) + '%';
+    document.getElementById('dhOpp').style.width = (duel.oppDist / mx * 100) + '%';
+    document.getElementById('dhMeV').textContent = fmt(duel.myDist) + ' км';
+    document.getElementById('dhOppV').textContent = fmt(duel.oppDist) + ' км';
+    document.getElementById('dhTime').textContent = fmtT(Math.max(0, DUEL_LEN - t));
+    if (duel.phase === 'race') document.getElementById('dhState').textContent = diff >= 0 ? '▲ впереди на ' + fmt(diff) + ' км' : '▼ отстаёшь на ' + fmt(-diff) + ' км';
+    if (duel.phase === 'race' && duel.oppDone && diff > 0) duelFinishRun();
+    if (duel.phase === 'wait') {
+      if (duel.oppDone || duel.oppDist > duel.myDist || t > DUEL_LEN + 14) duelResult(false);
+      else document.getElementById('dhState').textContent = '🏁 Финиш! Ты впереди — соперник догоняет…';
+    }
+  }
+  function duelFinishRun() {
+    if (duel.phase !== 'race') return;
+    duel.myDist = Math.floor(distance); duel.phase = 'wait'; duel.sent = 0;
+    mode = 'duel-done'; setDuck(false); setGrip(false);
+    document.getElementById('dhState').textContent = '🏁 Финиш! Ждём соперника…';
+    if (!duel.vsBot) duelSend(false);
+  }
+  function duelResult(forfeit) {
+    if (duel.phase === 'result') return;
+    clearInterval(duel.iv); duel.phase = 'result'; document.body.classList.remove('duel-on'); mode = 'duel-wait'; started = false;
+    const me = forfeit ? 0 : duel.myDist, op = duel.oppDist;
+    const res = forfeit ? 'lose' : me > op ? 'win' : me < op ? 'lose' : 'draw';
+    let reward = DUEL_REWARD[res]; if (duel.vsBot) reward = Math.round(reward * 0.3);
+    save.coins += reward; passState().xp += reward * 4;
+    const st = save.duel = Object.assign({ w: 0, l: 0, d: 0 }, save.duel);
+    st[res === 'win' ? 'w' : res === 'lose' ? 'l' : 'd']++;
+    persist(); haptic(res === 'win' ? 'success' : 'error');
+    const T = { win: ['Победа!', 'dz-win'], lose: ['Поражение', 'dz-lose'], draw: ['Ничья', ''] }[res];
+    duelScreen.className = 'duel-screen show';
+    duelScreen.innerHTML = '<div class="dz-badge">⚔️ Онлайн-дуэль</div><h2 class="dz-h ' + T[1] + '">' + T[0] + '</h2>' +
+      '<div class="dz-arena">' + dzCard(duel.me, res === 'win' ? '👑 Ты' : 'Ты', '<div class="dz-dist">' + fmt(me) + ' км</div>') + '<div class="dz-vs">VS</div>' +
+      dzCard(duel.opp, res === 'lose' ? '👑 ' + (dzSub(duel.opp) || 'Соперник') : dzSub(duel.opp), '<div class="dz-dist">' + fmt(op) + ' км</div>') + '</div>' +
+      '<p class="dz-note"><b>+' + reward + ' 🪙</b> и ' + (reward * 4) + ' опыта боевого пропуска' + (duel.vsBot ? '<br>Бой с ботом: награда уменьшена' : '') + '</p>' +
+      '<button class="dz-btn dz-split" data-dz="again">⚔️ Новый бой</button><button class="dz-btn ghost" data-dz="menu">В меню</button>';
+  }
+  function duelForfeit() {
+    if (duel.phase !== 'race') return;
+    if (!duel.vsBot) duelCall('/api/duel/progress', { id: duel.id, dist: 0, done: 1, forfeit: 1 }).catch(() => {});
+    mode = 'duel-done'; duelResult(true);
+  }
+  function duelCancel() {
+    if (!duel.offline && !duel.vsBot && (duel.phase === 'search' || duel.phase === 'found')) duelCall('/api/duel/cancel', { since: duel.since }).catch(() => {});
+    duelClose(true);
+  }
+  function duelGuard() {
+    if (!duel.active) return false;
+    if (duel.phase === 'search' || duel.phase === 'found') duelCancel();
+    else if (duel.phase === 'result') duelClose(true);
+    else {
+      const wait = duel.phase === 'wait';
+      duelScreen.className = 'duel-screen show modal';
+      duelScreen.innerHTML = '<div class="dz-panel"><h2 class="dz-h">' + (wait ? 'Выйти из дуэли?' : 'Сдаться?') + '</h2><p class="dz-note">' + (wait ? 'Твой результат уже записан, но награду за бой ты не получишь.' : 'Это будет поражение. Забег не ставится на паузу.') + '</p><button class="dz-btn" data-dz="stay">Продолжить</button><button class="dz-btn ghost" data-dz="' + (wait ? 'leave' : 'forfeit') + '">' + (wait ? 'Выйти' : 'Сдаться') + '</button></div>';
+    }
+    return true;
+  }
+  duelScreen.addEventListener('click', function(e) {
+    const b = e.target.closest('button'); if (!b || !b.dataset.dz) return;
+    const a = b.dataset.dz;
+    if (a === 'cancel') duelCancel();
+    else if (a === 'again') openDuel();
+    else if (a === 'menu' || a === 'leave') duelClose(true);
+    else if (a === 'stay') duelScreen.classList.remove('show', 'modal');
+    else if (a === 'forfeit') duelForfeit();
   });
 
   // ===== Боевой пропуск =====
@@ -1722,6 +1954,7 @@ function dailyInfo() {
     }
     if (paid) h += '<div style="' + card + 'border:2px solid #facc15;border-radius:12px;padding:10px;background:rgba(250,204,21,.15);color:#facc15;font-weight:900">Финал<br><br>👑 Золотой ник в таблице<br><br>' + (has && level === 10 ? '✓ выдан' : 'сам на 10 уровне') + '</div>';
     show(h + '</div>' + btn('back', 'Назад', 'main'));
+    screen.classList.add('theme-gold');
     document.getElementById('passTrack').scrollLeft = Math.max(0, level - 1) * 128;
   }
   // ===== Донат звёздами =====
@@ -1907,7 +2140,7 @@ function dailyInfo() {
     nextObstacleTimer -= effDt;
     if (mode === 'play' && !warnTimer && !turning && nextObstacleTimer <= 0 && aliveCount > 0) {
       const types = obsTypes(level);
-      const type = types[Math.floor(Math.random() * types.length)];
+      const type = types[Math.floor(rnd() * types.length)];
       obstacles.push({
         x: W + Math.max(180, W * 0.42),
         type: type,
@@ -1915,20 +2148,20 @@ function dailyInfo() {
       });
       const minGap = Math.max(1.25, 2.5 - (Math.min(level, MAX_HARD_LEVEL) - 1) * 0.18);
       // не чаще, чем свинки успевают приземлиться после прыжка
-      nextObstacleTimer = Math.max(Math.max(0.9, minGap - 0.6) + Math.random() * 0.7, (gap() * 9 + 100) / Math.max(1, obsV) / 0.84 + 0.5);
+      nextObstacleTimer = Math.max(Math.max(0.9, minGap - 0.6) + rnd() * 0.7, (gap() * 9 + 100) / Math.max(1, obsV) / 0.84 + 0.5);
     }
 
     nextBonusTimer -= effDt;
     if (mode === 'play' && nextBonusTimer <= 0 && aliveCount > 0) {
       const bTypes = ['pig', 'shield', 'gold', 'coin', 'coin', 'x2', 'magnet'];
-      const bType = bTypes[Math.floor(Math.random() * bTypes.length)];
+      const bType = bTypes[Math.floor(rnd() * bTypes.length)];
       bonuses.push({
         x: W + 40,
         y: H * 0.74 - 42,
         type: bType,
         phase: Math.random() * Math.PI * 2
       });
-      nextBonusTimer = 4.2 + Math.random() * 2.5;
+      nextBonusTimer = 4.2 + rnd() * 2.5;
     }
 
     const obsSpeed = (mode === 'boss' ? 230 : currentSpeed * 1.95) * W / 400;
@@ -2097,7 +2330,7 @@ function dailyInfo() {
 
   function loseOnTurn(count) {
     const alive = pigs.filter(p => p.alive);
-    alive.sort(() => Math.random() - 0.5).slice(0, count).forEach(p => ejectPig(p, 'УЛЕТЕЛ!'));
+    shuffleR(alive).slice(0, count).forEach(p => ejectPig(p, 'УЛЕТЕЛ!'));
   }
 
   function updateTurn(dt) {
@@ -2112,7 +2345,7 @@ function dailyInfo() {
           turnLossResolved = true;
           const max = UPGRADES.grip.prices.length;
           const chance = 0.10 * (1 - Math.min(save.grip, max) / max);
-          if (Math.random() < chance) loseOnTurn(Math.random() < 0.5 ? 1 : 2);
+          if (rnd() < chance) loseOnTurn(rnd() < 0.5 ? 1 : 2);
         }
       }
       turning = Math.max(0, turning - dt);
@@ -2120,7 +2353,7 @@ function dailyInfo() {
       warnTimer = Math.max(0, warnTimer - dt);
       if (!warnTimer) { turning = 2.2; turnLossResolved = false; }
     } else if ((turnTimer -= dt) <= 0) {
-      warnTimer = 2.5; obstacles = []; turnTimer = 18 + Math.random() * 10;
+      warnTimer = 2.5; obstacles = []; turnTimer = 18 + rnd() * 10;
       haptic('heavy'); playTone(880, 'square', 0.3);
     }
   }

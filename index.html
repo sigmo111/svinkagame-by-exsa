@@ -924,6 +924,9 @@ canvas { image-rendering: auto; }
   save.trainOwned = Array.isArray(save.trainOwned) ? save.trainOwned : ['sapsan'];
   save.trainSkin = save.trainSkin || 'sapsan';
   save.freeSpinAt = Number(save.freeSpinAt) || 0;
+  save.adSpinAt = Number(save.adSpinAt) || 0;
+  // Совместимость со старыми сохранениями: дневной лимит превращаем в 24-часовой.
+  if (!save.adSpinAt && save.adSpinDay === dayKey() && Number(save.adSpins) > 0) save.adSpinAt = Date.now();
   save.adShieldReady = save.adShieldReady === true;
   save.pity = Number(save.pity) || 0;
   save.streak = Number(save.streak) || 0;
@@ -1042,7 +1045,7 @@ canvas { image-rendering: auto; }
   function skinTabs(cur) {
     skinTab = cur;
     return '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px">' +
-      [['shop','🐷 Свинки'],['trains','🚋 Трамваи'],['bosses','👹 Босс']].map(t =>
+      [['shop','🐷 Свинки'],['trains','🚆 Поезда'],['trams','🚋 Трамваи'],['bosses','👹 Босс']].map(t =>
         '<button data-act="' + t[0] + '" class="' + (t[0] === cur ? 'main' : '') + '" style="width:auto;max-width:none;padding:8px 12px;font-size:13px">' + t[1] + '</button>').join('') + '</div>';
   }
   function bossSwatch(b) {
@@ -1493,8 +1496,8 @@ canvas { image-rendering: auto; }
     submitScore(); persist();
     mode = 'over-screen';
     gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; started = false; backTo = 'escape-over';
-    show('<h1>Трамвай остановился!</h1><p>Пробег: ' + fmt(escapeRun.distance) + ' м<br>Рекорд машинки: ' + fmt(bestEscapeDistance) + ' м<br>Собрано монет: 🪙 ' + earned + '<br>Осталось свинок: ' + pigs.filter(p => p.alive).length + '</p>' +
-      btn('escape-start', '🚗 Ещё раз', 'main') + btn('menu', 'В меню'));
+    show('<h1>🔥 ХРЯК ГОТОВ 🔥</h1><p style="font-size:18px;font-weight:900;color:#fb923c">Свинка зажарилась и стала угольком!</p><p>Пробег: ' + fmt(escapeRun.distance) + ' м<br>Рекорд трамвая: ' + fmt(bestEscapeDistance) + ' м<br>Собрано монет: 🪙 ' + earned + '<br>Осталось свинок: ' + pigs.filter(p => p.alive).length + '</p>' +
+      btn('escape-start', '🚋 Ещё раз', 'main') + btn('menu', 'В меню'));
   }
   function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
   function dailyDeal() {
@@ -1568,7 +1571,7 @@ function allItems() {
     { id:'flawless', icon:'🐷', name:'Ни одной потерянной', desc:'Проедь 300 000 км, не потеряв ни одной свинки', reward:150, prog:() => [save.stats.flawless ? 1 : 0, 1] },
     { id:'train500k', icon:'🚆', name:'Машинист', desc:'500 000 км за один забег', reward:100, prog:() => [Math.floor(bestDistance), 500000] },
     { id:'train1m', icon:'🚄', name:'Сапсан-мастер', desc:'1 000 000 км за один забег', reward:200, prog:() => [Math.floor(bestDistance), 1000000] },
-    { id:'escape1000', icon:'🚗', name:'Ушли от погони', desc:'1000 м в побеге от машины', reward:100, prog:() => [Math.floor(bestEscapeDistance), 1000] },
+    { id:'escape1000', icon:'🚋', name:'Трамвайный маршрут', desc:'1000 м в игре про пантограф', reward:100, prog:() => [Math.floor(bestEscapeDistance), 1000] },
     { id:'escape3000', icon:'💨', name:'Неуловимые', desc:'3000 м в побеге от машины', reward:250, prog:() => [Math.floor(bestEscapeDistance), 3000] },
     { id:'boss1', icon:'👹', name:'Победитель босса', desc:'Победи босса', reward:150, prog:() => [save.stats.bosses || 0, 1] },
     { id:'boss5', icon:'☠️', name:'Гроза боссов', desc:'Победи 5 боссов', reward:300, prog:() => [save.stats.bosses || 0, 5] },
@@ -1631,7 +1634,7 @@ function allItems() {
     if (q.list.every((_, k) => q.claimed[k]) && !q.bonus) { q.bonus = true; save.freeSpinAt = 0; toast('🎁 Все задания выполнены — бесплатный прокрут!'); }
     persist(); haptic('success'); playTone(660, 'triangle', 0.15, 0.18);
   }
-  function showCars() { showTrains(); }
+  function showCars() { showTrains('trams'); }
   
   let shopFilter = 'all';
   function showShop() {
@@ -1677,10 +1680,13 @@ function allItems() {
     show(h + btn('back','Назад','main'));
   }
   
-function showTrains() {
-    const newSet = save.newItems;
-    let h='<h1>🚋 Трамваи</h1>'+skinTabs('trains')+'<p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
-    TRAIN_SKINS.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+rarityTag(t.rarity)+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки')+(newSet.includes('train:'+t.id)?newTag():''), rarityClass(t.rarity), !own); });
+function isTramSkin(t) { return !!t && t.id.startsWith('tram_'); }
+  function showTrains(kind) {
+    kind = kind === 'trams' ? 'trams' : 'trains';
+    const newSet = save.newItems, isTram = kind === 'trams';
+    const list = TRAIN_SKINS.filter(t => isTramSkin(t) === isTram);
+    let h='<h1>'+(isTram?'🚋 Трамваи':'🚆 Поезда')+'</h1>'+skinTabs(kind)+'<p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
+    list.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+rarityTag(t.rarity)+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки')+(newSet.includes('train:'+t.id)?newTag():''), rarityClass(t.rarity), !own); });
     show(h+btn('collection','📖 Коллекция')+btn('roulette','🎰 Рулетка')+btn('back','Назад','main'));
     clearNew('train');
   }
@@ -1871,8 +1877,8 @@ function showCollection() {
     h += '<p style="font-size:12px;line-height:2">';
     RARITY_CHANCE.forEach(function(r) { const c = itemsOf(r.rarity); h += rarityTag(r.rarity) + ' ' + c[0] + '/' + c[1] + ' &nbsp; '; });
     h += '</p>';
-    [['pig','🐷 Свинки'],['train','🚋 Трамваи'],['boss','👹 Боссы']].forEach(function(sec) {
-      const list = items.filter(x => x.type === sec[0]);
+    [['pig','🐷 Свинки',()=>true],['train','🚆 Поезда',x=>!isTramSkin(x)],['train','🚋 Трамваи',x=>isTramSkin(x)],['boss','👹 Боссы',()=>true]].forEach(function(sec) {
+      const list = items.filter(x => x.type === sec[0] && sec[2](x));
       h += '<h3>' + sec[1] + ' · ' + list.filter(x => x.owned).length + '/' + list.length + '</h3>' + grid + list.map(cell).join('') + '</div>';
     });
     show(h + btn('shop','🎨 Скины') + btn('roulette','🎰 Рулетка') + btn('back','Назад','main'));
@@ -1987,7 +1993,7 @@ function dailyInfo() {
       '<div class="lb-avatar-wrap' + (r.frame ? ' frame-' + esc(r.frame) : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
       (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">n</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD'}[r.frame] || '') + '</span>' : '')) + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
-      '<div class="lb-score"><small' + scorePaint + '>🚆 ' + fmt(r.score || 0) + ' км</small><small' + scorePaint + '>🚕 ' + fmt(r.escapeScore || 0) + ' м</small><b' + scorePaint + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
+      '<div class="lb-score"><small' + scorePaint + '>🚆 ' + fmt(r.score || 0) + ' км</small><small' + scorePaint + '>🚋 ' + fmt(r.escapeScore || 0) + ' м</small><b' + scorePaint + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
 
   ensureHareTypewriter();
@@ -2001,7 +2007,7 @@ function dailyInfo() {
       .then(function(r) { if (!r.ok) throw new Error('bad'); return r.json(); })
       .then(function(list) {
         if (token !== topToken || mode !== 'menu') return;
-        let h = '<h1>🏆 Лидеры двух игр</h1><p>Сортировка по самому большому рекорду: 🚆 поезд (км) или 🚕 машинка (м).</p><div class="lb-list">';
+        let h = '<h1>🏆 Лидеры двух игр</h1><p>Сортировка по самому большому рекорду: 🚆 поезд (км) или 🚋 трамвай (м).</p><div class="lb-list">';
         list.forEach(function(r, i) { h += lbRow(r, i + 1, myId != null && String(r.id) === String(myId)); });
         if (!list.length) h += '<p>Пока никого нет. Стань первым!</p>';
         if (myId != null && !list.some(function(r) { return String(r.id) === String(myId); })) h += lbRow(meRow, '—', true);
@@ -2047,12 +2053,13 @@ function dailyInfo() {
     else if (act === 'top') showTop();
     else if (act === 'menu') showMenu();
     else if (act === 'shop') showShop();
-    else if (act === 'skins') ({shop:showShop, trains:showTrains, cars:showCars, bosses:showBosses})[skinTab]();
+    else if (act === 'skins') ({shop:showShop, trains:()=>showTrains('trains'), trams:()=>showTrains('trams'), cars:showCars, bosses:showBosses})[skinTab]();
     else if (act === 'bosses') showBosses();
     else if (act === 'boss') pickBoss(id);
     else if (act === 'roulette') showRoulette();
     else if (act === 'gym') showGym();
-    else if (act === 'trains') showTrains();
+    else if (act === 'trains') showTrains('trains');
+    else if (act === 'trams') showTrains('trams');
     else if (act === 'collection') showCollection();
     else if (act === 'cars') showCars();
     else if (act === 'car') { if (save.carOwned.includes(id)) save.carSkin = id; persist(); showCars(); }
@@ -2091,7 +2098,7 @@ function dailyInfo() {
     }
     else if (act === 'ad-clear') { if (!isAdAdmin()) { toast('Нет доступа к удалению рекламы'); showMenu(); return; } if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; } const fd = new FormData(); fd.append('initData', tg.initData); fd.append('action', 'delete'); fetch(API_BASE + '/api/ad', {method:'POST', body:fd}).then(async r => { const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error || 'Ошибка удаления'); customAd={}; localStorage.removeItem('sapsan_custom_ad'); toast('Общая реклама удалена'); showMenu(); }).catch(e=>toast(e.message || 'Не удалось удалить рекламу')); }
     else if (act === 'gym-buy') { const up = UPGRADES[id]; if (up) { const lv = Number(save[id]) || 0, cost = up.prices[lv]; if (cost && save.coins >= cost) { save.coins -= cost; save[id] = lv + 1; persist(); haptic('medium'); } } showGym(); }
-    else if (act === 'train') { if (save.trainOwned.includes(id)) save.trainSkin=id; persist(); showTrains(); }
+    else if (act === 'train') { if (save.trainOwned.includes(id)) save.trainSkin=id; persist(); showTrains(id.startsWith('tram_') ? 'trams' : 'trains'); }
     else if (act === 'back') { if (backTo === 'over') showOver(); else if (backTo === 'escape-over') showEscapeOver(); else { mode = 'menu'; showMenu(); } }
     else {
       if (act === 'up') { const p = UPGRADES[id].prices[save[id]]; if (p && save.coins >= p) { save.coins -= p; save[id]++; } }
@@ -3659,7 +3666,7 @@ function renderEscape() {
     duckBtn.classList.toggle('active', isDucking);
     tram.heat = Math.max(0, tram.heat + (isDucking ? dt : -dt * 1.5));
     R.spawn -= dt;
-    if (R.spawn <= 0) { R.obstacles.push({ x: W + 100, type: Math.random() < 0.5 ? 'bridge' : 'branch' }); R.spawn = 1.2 + Math.random() * 0.8; }
+    if (R.spawn <= 0) { R.obstacles.push({ x: W + 140, type: Math.random() < 0.5 ? 'bridge' : 'branch' }); R.spawn = 2.0 + Math.random() * 0.9; }
     const tx = W * 0.28;
     let why = tram.heat >= tram.limit ? 'Пантограф держали слишком долго, свинка сгорела!' : '';
     R.obstacles.forEach(o => {
@@ -3702,36 +3709,78 @@ function renderEscape() {
     c.fillStyle = '#1f2937'; [-55, 35].forEach(d => { c.beginPath(); c.arc(tx + d, gy + 1, 9, 0, 7); c.fill(); });
     const top = isDucking ? roof - 16 : wire;
     c.strokeStyle = '#111827'; c.lineWidth = 3; c.beginPath(); c.moveTo(tx - 45, roof); c.lineTo(tx - 25, (roof + top) / 2); c.lineTo(tx - 45, top); c.moveTo(tx - 60, top); c.lineTo(tx - 30, top); c.stroke();
-    c.font = (isDucking ? 24 : 34) + 'px sans-serif'; c.fillText(tram.heat > 1.4 ? '🥵' : '🐷', tx - 14, py - 3); c.font = '14px sans-serif';
+    const fry = Math.max(0, Math.min(1, tram.heat / tram.limit));
+    c.save();
+    // Свинка постепенно подгорает: розовая -> закопчённая -> почти чёрный уголь.
+    c.filter = 'grayscale(' + Math.round(fry * 100) + '%) brightness(' + (1 - fry * 0.88).toFixed(2) + ')';
+    c.font = (isDucking ? 24 : 34) + 'px sans-serif'; c.fillText(fry > 0.98 ? '🐷' : fry > 0.72 ? '🐷' : '🐷', tx - 14, py - 3);
+    c.restore(); c.font = '14px sans-serif';
+    if (fry > 0.72) {
+      c.font = '900 17px sans-serif'; c.textAlign = 'center';
+      c.fillStyle = fry > 0.94 ? '#111827' : '#f97316';
+      c.fillText(fry > 0.94 ? 'ХРЯК ГОТОВ' : 'СВИНКА ПОДГОРAЕТ!', W / 2, H * 0.19);
+      c.textAlign = 'left'; c.font = '14px sans-serif';
+    }
     escapeRun.obstacles.forEach(o => {
-      if (o.type === 'bridge') { box(o.x - 22, 0, 44, roof - 38, '#57534e'); box(o.x - 30, roof - 42, 60, 8, '#facc15'); }
-      else { box(o.x - 14, roof - 16, 28, 9, '#5b3a1e'); box(o.x - 3, roof - 30, 6, 18, '#5b3a1e'); box(o.x + 6, 0, 5, roof - 12, '#5b3a1e'); }
+      if (o.type === 'bridge') {
+        // Низкий мост: перекрывает верх трамвая, пантограф нужно опустить.
+        box(o.x - 22, 0, 44, roof - 38, '#57534e'); box(o.x - 30, roof - 42, 60, 8, '#facc15');
+      } else {
+        // Упавшая ветка лежит на рельсах, а не свисает с неба — её хорошо видно для прыжка.
+        box(o.x - 28, gy - 19, 56, 12, '#5b3a1e');
+        box(o.x - 12, gy - 29, 7, 13, '#704323');
+        box(o.x + 9, gy - 27, 7, 11, '#704323');
+      }
     });
     box(14, H * 0.14, 120, 10, '#0008'); box(14, H * 0.14, 120 * Math.min(1, tram.heat / tram.limit), 10, tram.heat > 1.4 ? '#ef4444' : '#f59e0b');
     c.fillStyle = '#fff'; c.fillText('Нагрев пантографа', 14, H * 0.14 - 5);
+    // Подсказка заранее показывает расстояние до ближайшего препятствия и нужное действие.
+    const upcoming = escapeRun.obstacles.filter(o => o.x > tx - 30).sort((a, b) => a.x - b.x)[0];
+    if (upcoming) {
+      const meters = Math.max(0, Math.round((upcoming.x - tx) * 0.1));
+      const instruction = upcoming.type === 'branch' ? 'ВЕТКА — ПРЫГАЙ' : 'МОСТ — ОПУСТИ ПАНТОГРАФ';
+      const label = 'Через ' + meters + ' м: ' + instruction;
+      c.font = 'bold 15px sans-serif';
+      const width = Math.min(W - 28, c.measureText(label).width + 24);
+      box((W - width) / 2, H * 0.22, width, 34, '#0f172add');
+      c.fillStyle = upcoming.type === 'branch' ? '#fde68a' : '#7dd3fc';
+      c.textAlign = 'center'; c.fillText(label, W / 2, H * 0.22 + 22); c.textAlign = 'left';
+    } else {
+      c.font = 'bold 14px sans-serif'; c.fillStyle = '#e2e8f0';
+      c.fillText('Следующее препятствие скоро появится', 14, H * 0.22 + 18);
+    }
   };
 
   // --- Рулетка: бесплатный прокрут за рекламу (до 1 в день) ---
-  const AD_LIMIT = 1; let adOk = false;
-  const adsLeft = () => AD_LIMIT - (save.adSpinDay === dayKey() ? save.adSpins || 0 : 0);
+  const AD_LIMIT = 1, AD_SPIN_COOLDOWN = 24 * 60 * 60 * 1000; let adOk = false;
+  const adSpinWait = () => Math.max(0, AD_SPIN_COOLDOWN - (Date.now() - (Number(save.adSpinAt) || 0)));
+  const adsLeft = () => adSpinWait() > 0 ? 0 : AD_LIMIT;
+  const adWaitText = () => {
+    const ms = adSpinWait();
+    if (!ms) return '';
+    const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), sec = Math.floor((ms % 60000) / 1000);
+    return [h,m,sec].map(v => String(v).padStart(2,'0')).join(':');
+  };
   const _roul = showRoulette, _spin = doSpin;
   showRoulette = function(m, d) {
     _roul(m, d);
     const b = screen.querySelector('[data-act="spin-free"]'); if (!b) return;
     const bonus = save.freeSpinAt === 0;
-    b.disabled = !bonus && adsLeft() <= 0; b.textContent = bonus ? '🎁 Бонусный прокрут' : '📺 Прокрут за рекламу (' + Math.max(0, adsLeft()) + ')';
+    b.disabled = !bonus && adsLeft() <= 0;
+    b.textContent = bonus ? '🎁 Бонусный прокрут' : (adsLeft() > 0 ? '📺 Прокрут за рекламу' : '⏳ Реклама снова через ' + adWaitText());
     screen.querySelectorAll('p').forEach(p => { if (p.textContent.startsWith('Бесплатный прокрут')) p.remove(); });
   };
   doSpin = function(free) {
     if (!free || spinFinish) return _spin(free);
     if (save.freeSpinAt !== 0) {
       if (!adOk) return watchSpinAd();
-      adOk = false; const n = adsLeft(); save.adSpinDay = dayKey(); save.adSpins = AD_LIMIT - n + 1; save.freeSpinAt = 0;
+      if (adsLeft() <= 0) return showRoulette('Рекламный прокрут будет доступен через ' + adWaitText() + '.');
+      adOk = false; save.adSpinAt = Date.now(); save.adSpinDay = dayKey(); save.adSpins = 1; save.freeSpinAt = 0; persist();
     }
     _spin(true);
   };
   function watchSpinAd() {
-    if (adsLeft() <= 0) return;
+    if (adsLeft() <= 0) return showRoulette('Новый прокрут за рекламу будет доступен через ' + adWaitText() + '.');
     if (!customAd.title && !customAd.text && !customAd.image) return toast('Сейчас нет настроенной рекламы.');
     show('<h1>📢 Реклама</h1>' + (customAd.image ? '<img style="max-width:100%;max-height:240px" src="' + adEsc(customAd.image) + '">' : '') + '<h2>' + adEsc(customAd.title || '') + '</h2><p>' + adEsc(customAd.text || '') + '</p>' + (safeAdUrl(customAd.url) ? btn('ad-open-channel','↗ Открыть') : '') + btn('ad-spin','Подожди 10 с','main',true) + btn('menu','Закрыть'));
     const b = screen.querySelector('[data-act="ad-spin"]'); let s = 10;

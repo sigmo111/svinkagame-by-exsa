@@ -248,6 +248,7 @@
     .screen button[class*="rarity-"]:active:not(:disabled) { filter:brightness(1.2); transform:scale(.985); }
     .lb-list { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
     .lb-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; text-align: left; }
+    .lb-row{position:relative;overflow:hidden;isolation:isolate}.lb-banner-bg{position:absolute;inset:0;background-size:cover;background-position:center;pointer-events:none;z-index:0;filter:saturate(1.05)}.lb-row>*:not(.lb-banner-bg){position:relative;z-index:1}
     .lb-row.me { border-color: #f472b6; background: #3b1230; }
     .lb-row.frame-gold{border:2px solid #facc15;box-shadow:0 0 14px #facc1544,inset 0 0 12px #facc1518}
     .lb-row.frame-silver{border:2px solid #cbd5e1;box-shadow:0 0 12px #cbd5e144}
@@ -1388,19 +1389,20 @@ canvas { image-rendering: auto; }
     const panel = (id,html) => '<section class="admin-tab-panel" data-admin-panel="'+id+'" style="display:'+(adminActiveTab===id?'block':'none')+'">'+html+'</section>';
     show('<h1>🛠️ Панель администратора</h1><p style="font-size:12px;color:#94a3b8">Все инструменты собраны в одном окне. Сначала выбери игрока, затем открой нужную вкладку.</p>' +
       '<div class="admin-panel"><div class="admin-target"><b>🎯 Кому применяем изменения</b><label>Игрок из таблицы лидеров</label><select id="adminPlayerSelect"><option value="">— выбери игрока —</option>'+options+'</select><label>Или Telegram ID игрока</label><input id="adminPlayerId" type="text" inputmode="numeric" placeholder="Например: 123456789"></div>'+
-      '<nav class="admin-tabs">'+tab('player','👥 Игроки')+tab('coins','🪙 Монеты')+tab('pass','🎟️ Пропуск')+tab('colors','🌈 Цвет ника')+tab('frames','🖼️ Рамки')+tab('shield','🛡️ Щит')+'</nav>'+
+      '<nav class="admin-tabs">'+tab('player','👥 Игроки')+tab('coins','🪙 Монеты')+tab('pass','🎟️ Пропуск')+tab('colors','🌈 Цвет ника')+tab('frames','🖼️ Рамки')+tab('banner','🪧 Баннер')+tab('shield','🛡️ Щит')+'</nav>'+
       panel('player','<b>Игроки в таблице лидеров</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<button type="button" class="admin-player" data-act="admin-select-player:'+adEsc(p.id)+'">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'<br><small>Нажми, чтобы выбрать игрока</small></button>').join('') : '<p>Загрузка списка…</p>')+'</div>'+btn('admin-refresh','↻ Обновить список'))+
       panel('coins','<b>🪙 Выдача монет</b><label>Количество монет</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+btn('admin-coins','🪙 Выдать монеты','main'))+
       panel('pass','<b>🎟️ Боевой пропуск</b><p style="font-size:12px;color:#94a3b8">Платная ветка текущего сезона будет выдана твоему аккаунту.</p>'+btn('admin-bp-self','⭐ Выдать себе платный боевой пропуск','rarity-super'))+
       panel('colors','<b>🌈 Цвет и оформление ника</b><p style="font-size:12px;color:#94a3b8">Выбери оформление для указанного выше игрока.</p>'+btn('admin-rainbow','🌈 Радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент','rarity-legendary')+btn('admin-normal','Убрать оформление ника'))+
       panel('frames','<b>🖼️ Выдача рамки аватара</b><p style="font-size:12px;color:#94a3b8">Рамка назначается выбранному игроку и отображается в таблице лидеров.</p>'+btn('admin-frame-hare','👾 NE ADMIN','rarity-rainbow')+btn('admin-frame-admin','👑 АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 ЛОХ')+btn('admin-frame-fire','🔥 ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 ТЕНЬ','rarity-epic')+btn('admin-frame-none','Убрать рамку'))+
+      panel('banner','<b>🪧 Персональный баннер в таблице лидеров</b><p style="font-size:12px;color:#94a3b8">Загрузи JPG или PNG. Картинка появится фоном за ником и рекордами выбранного игрока с лёгкой прозрачностью.</p><label>Изображение JPG / PNG</label><input id="adminBannerFile" type="file" accept="image/jpeg,image/png"><label>Прозрачность баннера</label><input id="adminBannerOpacity" type="range" min="10" max="65" value="30" style="padding:0"><img id="adminBannerPreview" alt="Предпросмотр баннера" style="display:none;width:100%;max-height:120px;object-fit:cover;border-radius:9px;margin:8px 0;opacity:.7">'+btn('admin-banner-save','🪧 Установить баннер','main')+btn('admin-banner-remove','Убрать баннер'))+
       panel('shield','<b>🛡️ Канал для проверки подписки на щит</b><p style="font-size:12px;color:#94a3b8;margin:6px 0">Отдельный канал второго бота. Настройка ADS_CHANNEL_ID не меняется.</p><label>ID канала (-100...) или публичный @username</label><input id="shieldChannelId" type="text" maxlength="128" placeholder="-1001234567890 или @mychannel" value="'+adEsc(shieldChannelId)+'"><small style="display:block;color:#94a3b8;margin:5px 0 8px">Бот SHIELD_BOT_TOKEN должен быть администратором канала.</small>'+btn('admin-shield-channel-save','💾 Сохранить канал','main'))+
       '</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
     if (!adminPlayersLoaded) loadAdminPlayers();
     if (!shieldChannelLoaded) loadShieldChannelSetting();
   }
   function switchAdminTab(name) {
-    if (!['player','coins','pass','colors','frames','shield'].includes(name)) return;
+    if (!['player','coins','pass','colors','frames','banner','shield'].includes(name)) return;
     adminActiveTab=name;
     document.querySelectorAll('.admin-tab').forEach(el=>el.classList.toggle('active',el.getAttribute('data-act')==='admin-tab-'+name));
     document.querySelectorAll('[data-admin-panel]').forEach(el=>el.style.display=el.getAttribute('data-admin-panel')===name?'block':'none');
@@ -1451,6 +1453,45 @@ canvas { image-rendering: auto; }
       }
     } catch(e){toast(e.message||'Не удалось выполнить действие');}
   }
+  async function selectedAdminTarget() {
+    const selected=(document.getElementById('adminPlayerSelect')||{}).value||'';
+    const typed=(document.getElementById('adminPlayerId')||{}).value||'';
+    const target=typed.trim()||selected;
+    if (!/^\d{5,20}$/.test(target)) throw new Error('Сначала выбери игрока или введи Telegram ID');
+    return target;
+  }
+  async function bannerImageData(file) {
+    if (!file || !['image/jpeg','image/png'].includes(file.type)) throw new Error('Выбери изображение JPG или PNG');
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Не удалось прочитать изображение'));reader.readAsDataURL(file);});
+    const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Файл изображения повреждён'));im.src=dataUrl;});
+    const scale=Math.min(1,1400/img.width,600/img.height), canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.width*scale)); canvas.height=Math.max(1,Math.round(img.height*scale));
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const out=canvas.toDataURL('image/jpeg',.82); if(out.length>2_500_000) throw new Error('Изображение слишком большое. Выбери файл поменьше');
+    return out.split(',')[1];
+  }
+  async function savePlayerBanner() {
+    try {
+      if(!isAdAdmin()||!tg?.initData) throw new Error('Открой игру через Telegram под аккаунтом администратора');
+      const targetId=await selectedAdminTarget(), file=document.getElementById('adminBannerFile')?.files?.[0];
+      if(!file) throw new Error('Сначала выбери JPG или PNG');
+      const imageData=await bannerImageData(file), opacity=Number(document.getElementById('adminBannerOpacity')?.value||30)/100;
+      const r=await fetch(API_BASE+'/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action:'banner_set',targetId,imageData,mimeType:'image/jpeg',opacity})});
+      const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Не удалось сохранить баннер');
+      toast('Баннер установлен!'); showAdminPanel();
+    } catch(e){toast(e.message||'Ошибка загрузки баннера');}
+  }
+  async function removePlayerBanner() {
+    try {
+      if(!isAdAdmin()||!tg?.initData) throw new Error('Нет доступа');
+      const targetId=await selectedAdminTarget();
+      const r=await fetch(API_BASE+'/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action:'banner_remove',targetId})});
+      const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Не удалось убрать баннер');
+      toast('Баннер удалён'); showAdminPanel();
+    } catch(e){toast(e.message||'Ошибка');}
+  }
+  document.addEventListener('input',e=>{if(e.target?.id==='adminBannerOpacity'){const p=document.getElementById('adminBannerPreview');if(p)p.style.opacity=String(Number(e.target.value)/100);}});
+  document.addEventListener('change',e=>{if(e.target?.id==='adminBannerFile'&&e.target.files?.[0]){const p=document.getElementById('adminBannerPreview');if(p){p.src=URL.createObjectURL(e.target.files[0]);p.style.display='block';}}});
   function showAdEditor() {
     if (!isAdAdmin()) { toast('Редактор рекламы доступен только администратору'); return; }
     mode = 'menu'; backTo = 'menu';
@@ -1999,7 +2040,7 @@ function dailyInfo() {
     const scorePaint = nameColor === 'rainbow' ? ' style="background-image:linear-gradient(90deg,#ff647c 0%,#ffb45c 18%,#e8dc62 34%,#70d58a 50%,#55c9e8 66%,#9b83f4 82%,#ff75c8 100%);background-size:280% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none"' : nameColor === 'gold_gradient' ? ' style="background-image:linear-gradient(90deg,#ffe6a0,#d6ad55,#fff0bd,#b98738);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none"' : nameColor === 'red_gradient' ? ' style="background-image:linear-gradient(90deg,#ff9aa4,#d45a70,#ffb1a8);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none"' : /^#[0-9a-f]{6}$/i.test(nameColor || '') ? ' style="color:' + nameColor + ';-webkit-text-fill-color:' + nameColor + ';text-shadow:none"' : ' style="color:#d7bd78;-webkit-text-fill-color:#d7bd78;text-shadow:none"';
     const frameName = r.frame || (me && save.bp ? save.bp.bpFrame : '');
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';
-    return '<div class="lb-row' + (me ? ' me' : '') + frame + '"><div class="lb-rank">' + rank + '</div>' +
+    return '<div class="lb-row' + (me ? ' me' : '') + frame + '">' + (r.banner ? '<div class="lb-banner-bg" style="background-image:url('+esc(r.banner)+');opacity:'+(Number(r.bannerOpacity)||.3)+'"></div>' : '') + '<div class="lb-rank">' + rank + '</div>' +
       '<div class="lb-avatar-wrap' + (r.frame ? ' frame-' + esc(r.frame) : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
       (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">n</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD'}[r.frame] || '') + '</span>' : '')) + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
@@ -3837,6 +3878,8 @@ function renderEscape() {
     else if (a === 'admin-bp') adminAction('bp_grant');
     else if (a === 'admin-paint') adminAction('color:' + val('admPart') + ':' + val('admColor'));
     else if (a === 'admin-frame') adminAction('newframe:' + val('admFrame'));
+    else if (a === 'admin-banner-save') savePlayerBanner();
+    else if (a === 'admin-banner-remove') removePlayerBanner();
   });
 
   if (screen.classList.contains('show') && screen.querySelector('[data-act="escape-start"]')) showMenu();

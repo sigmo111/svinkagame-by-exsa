@@ -917,7 +917,9 @@ canvas { image-rendering: auto; }
     { id: 'cosmic_rainbow', label: 'Космическая радуга', premiumOnly: true }
   ];
   let save = { coins: 0, owned: ['classic'], skin: 'classic', grip: 0, dmg: 0, hp: 0, trainOwned: ['sapsan'], trainSkin: 'sapsan', freeSpinAt: 0, adShieldReady: false };
-  try { Object.assign(save, JSON.parse(localStorage.getItem('sapsan_save') || '{}')); } catch (e) {}
+  let _loadedSave = {};
+  try { _loadedSave = JSON.parse(localStorage.getItem('sapsan_save') || '{}') || {}; Object.assign(save, _loadedSave); } catch (e) {}
+  const hadSavedTrainSkin = Object.prototype.hasOwnProperty.call(_loadedSave, 'trainSkin');
   save.owned = Array.isArray(save.owned) ? save.owned : ['classic'];
   save.trainOwned = Array.isArray(save.trainOwned) ? save.trainOwned : ['sapsan'];
   save.trainSkin = save.trainSkin || 'sapsan';
@@ -987,7 +989,20 @@ canvas { image-rendering: auto; }
     {id:'neon',label:'Неоновый поезд',rarity:'легендарная',color:'#a855f7',dark:'#312e81',stripe:'#22d3ee',window:'#111827'},
     {id:'gold',label:'Золотой поезд',rarity:'супермего',color:'#fbbf24',dark:'#92400e',stripe:'#fff7ed',window:'#422006'},
     {id:'cargo',label:'Грузовой состав',rarity:'редкая',color:'#78716c',dark:'#292524',stripe:'#f97316',window:'#1c1917'},
-    {id:'tsc',label:'Чёрный Сапсан ТЦК',rarity:'легендарная',color:'#171717',dark:'#050505',stripe:'#facc15',window:'#020617'}
+    {id:'tsc',label:'Чёрный Сапсан ТЦК',rarity:'легендарная',color:'#171717',dark:'#050505',stripe:'#facc15',window:'#020617'},
+    // Бывшие автомобильные окраски перенесены в ливреи трамвая.
+    {id:'tram_car_red',label:'Красный трамвай',rarity:'обычная',color:'#dc2626',dark:'#7f1d1d',stripe:'#991b1b',window:'#bae6fd'},
+    {id:'tram_car_taxi',label:'Трамвай-такси',rarity:'редкая',color:'#facc15',dark:'#a16207',stripe:'#ca8a04',window:'#1e293b'},
+    {id:'tram_car_green',label:'Зелёный трамвай',rarity:'редкая',color:'#16a34a',dark:'#14532d',stripe:'#166534',window:'#bae6fd'},
+    {id:'tram_car_police',label:'Полицейский трамвай',rarity:'необычная',color:'#2563eb',dark:'#1e3a8a',stripe:'#f8fafc',window:'#0f172a'},
+    {id:'tram_car_ambulance',label:'Трамвай-скорая',rarity:'необычная',color:'#f8fafc',dark:'#cbd5e1',stripe:'#dc2626',window:'#7dd3fc'},
+    {id:'tram_car_sport',label:'Спортивный трамвай',rarity:'эпическая',color:'#fb923c',dark:'#9a3412',stripe:'#c2410c',window:'#172554'},
+    {id:'tram_car_limo',label:'Премиум-трамвай',rarity:'эпическая',color:'#14b8a6',dark:'#134e4a',stripe:'#0f766e',window:'#1e293b'},
+    {id:'tram_car_neon',label:'Неоновый трамвай',rarity:'легендарная',color:'#7c3aed',dark:'#4c1d95',stripe:'#22d3ee',window:'#a5f3fc'},
+    {id:'tram_car_fire',label:'Огненный трамвай',rarity:'легендарная',color:'#ea580c',dark:'#7f1d1d',stripe:'#facc15',window:'#1e293b'},
+    {id:'tram_car_ghost',label:'Трамвай-призрак',rarity:'легендарная',color:'#bfdbfe',dark:'#64748b',stripe:'#93c5fd',window:'#1e3a8a'},
+    {id:'tram_car_gold',label:'Золотой трамвай',rarity:'супермего',color:'#fbbf24',dark:'#92400e',stripe:'#b45309',window:'#fff7ed'},
+    {id:'tram_car_armor',label:'Бронированный трамвай',rarity:'супермего',color:'#52525b',dark:'#27272a',stripe:'#3f3f46',window:'#22d3ee'}
   ];
   const TRAIN_BY_ID = Object.fromEntries(TRAIN_SKINS.map(x=>[x.id,x]));
   const CAR_SKINS = [
@@ -1005,6 +1020,12 @@ canvas { image-rendering: auto; }
     {id:'car_armor',label:'Бронемашина',rarity:'супермего',body:'#3f3f46',roof:'#52525b',glass:'#22d3ee',fx:'armor'}
   ];
   const CAR_BY_ID = Object.fromEntries(CAR_SKINS.map(x=>[x.id,x]));
+  const LEGACY_CAR_TO_TRAIN = Object.fromEntries(CAR_SKINS.map(c=>[c.id, 'tram_' + c.id]));
+  // Переносим уже открытые автомобильные окраски в коллекцию ливрей трамвая,
+  // не удаляя старые поля сохранения и не затрагивая рекорды побега.
+  save.carOwned.forEach(oldId => { const nextId = LEGACY_CAR_TO_TRAIN[oldId]; if (nextId && !save.trainOwned.includes(nextId)) save.trainOwned.push(nextId); });
+  if ((!hadSavedTrainSkin || save.trainSkin === 'sapsan') && LEGACY_CAR_TO_TRAIN[save.carSkin]) save.trainSkin = LEGACY_CAR_TO_TRAIN[save.carSkin];
+  save.newItems = save.newItems.map(x => typeof x === 'string' && x.startsWith('car:') && LEGACY_CAR_TO_TRAIN[x.slice(4)] ? 'train:' + LEGACY_CAR_TO_TRAIN[x.slice(4)] : x);
   const BOSS_SKINS = [
     {id:'boss_red',label:'Красный громила',rarity:'обычная',price:0,body:'#7f1d1d',eye:'#facc15'},
     {id:'boss_swamp',label:'Болотный',rarity:'редкая',price:200,body:'#3f6212',eye:'#fef08a'},
@@ -1021,7 +1042,7 @@ canvas { image-rendering: auto; }
   function skinTabs(cur) {
     skinTab = cur;
     return '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px">' +
-      [['shop','🐷 Свинки'],['trains','🚆 Сапсан'],['cars','🚗 Машины'],['bosses','👹 Босс']].map(t =>
+      [['shop','🐷 Свинки'],['trains','🚋 Трамваи'],['bosses','👹 Босс']].map(t =>
         '<button data-act="' + t[0] + '" class="' + (t[0] === cur ? 'main' : '') + '" style="width:auto;max-width:none;padding:8px 12px;font-size:13px">' + t[1] + '</button>').join('') + '</div>';
   }
   function bossSwatch(b) {
@@ -1453,7 +1474,7 @@ canvas { image-rendering: auto; }
     show('<h1>Сапсан:<br>Безумие Свинок</h1><p>🪙 ' + save.coins + ' · Рекорд ' + fmt(bestDistance) + ' км</p>' + dailyPanel() +
       (started ? btn('resume', 'Продолжить', 'main') : '') +
       btn('start', started ? 'Новая игра: крыша поезда' : '🐷 Игра 1: Побег на поезде', started ? '' : 'main') +
-      btn('escape-start', '🚗 Игра 2: Побег от машины', 'main') +
+      btn('escape-start', '🚗 Игра 2: Трамвай и пантограф', 'main') +
       btn('duel', '⚔️ Онлайн-дуэль' + (save.duel && save.duel.w ? ' · побед ' + save.duel.w : ''), 'btn-online') + btn('pass', '🎟️ Боевой пропуск', 'btn-gold') + btn('donate', '⭐ Донат') + btn('top', '🏆 Таблица лидеров') + btn('skins', '🎨 Скины') + btn('collection', '📖 Коллекция') + btn('quests', questMenuText()) + btn('achievements', '🎖️ Достижения') + btn('roulette', '🎰 Рулетка') + btn('gym', '💪 Зал') + '<p id="onlineCount" style="font-size:12px;color:#94a3b8">Онлайн: …</p>' + customAdCard() + (isAdAdmin() ? btn('admin-panel','🛠️ Панель администратора','btn-gold') + btn('ad-editor','📢 Настроить свою рекламу') : '') + adRewardPanel());
     refreshOnlineCount();
   }
@@ -1472,7 +1493,7 @@ canvas { image-rendering: auto; }
     submitScore(); persist();
     mode = 'over-screen';
     gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; started = false; backTo = 'escape-over';
-    show('<h1>Машина догнала свинок!</h1><p>Пробег: ' + fmt(escapeRun.distance) + ' м<br>Рекорд машинки: ' + fmt(bestEscapeDistance) + ' м<br>Собрано монет: 🪙 ' + earned + '<br>Осталось свинок: ' + pigs.filter(p => p.alive).length + '</p>' +
+    show('<h1>Трамвай остановился!</h1><p>Пробег: ' + fmt(escapeRun.distance) + ' м<br>Рекорд машинки: ' + fmt(bestEscapeDistance) + ' м<br>Собрано монет: 🪙 ' + earned + '<br>Осталось свинок: ' + pigs.filter(p => p.alive).length + '</p>' +
       btn('escape-start', '🚗 Ещё раз', 'main') + btn('menu', 'В меню'));
   }
   function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -1489,16 +1510,15 @@ function allItems() {
     const a = [];
     SKINS.forEach(k => a.push({ type:'pig', id:k.id, label:k.label, rarity:RARITY[k.id] || 'редкая', owned:save.owned.includes(k.id) }));
     TRAIN_SKINS.forEach(t => a.push({ type:'train', id:t.id, label:t.label, rarity:t.rarity, owned:save.trainOwned.includes(t.id) }));
-    CAR_SKINS.forEach(c => a.push({ type:'car', id:c.id, label:c.label, rarity:c.rarity, owned:save.carOwned.includes(c.id) }));
     BOSS_SKINS.forEach(b => a.push({ type:'boss', id:b.id, label:b.label, rarity:b.rarity, owned:save.bossOwned.includes(b.id) }));
     return a;
   }
   function carSwatch(c) { return '<span style="display:inline-block;width:30px;height:16px;border-radius:5px;border:1px solid #0f172a;background:linear-gradient(' + c.roof + ' 42%,' + c.body + ' 42%);vertical-align:middle;margin-right:5px"></span>'; }
   function itemIcon(type, id) {
     if (type === 'pig') return SKIN_ICON[id] || '🐷';
-    if (type === 'train') return '🚆';
+    if (type === 'train') return '🚋';
     if (type === 'boss') return bossSwatch(BOSS_BY_ID[id] || BOSS_SKINS[0]);
-    return carSwatch(CAR_BY_ID[id] || CAR_SKINS[0]);
+    return '🚋';
   }
   let _dayCache = { t: 0, k: '' };
   function todayKey() { const n = Date.now(); if (n - _dayCache.t > 5000) _dayCache = { t: n, k: dayKey() }; return _dayCache.k; }
@@ -1611,16 +1631,7 @@ function allItems() {
     if (q.list.every((_, k) => q.claimed[k]) && !q.bonus) { q.bonus = true; save.freeSpinAt = 0; toast('🎁 Все задания выполнены — бесплатный прокрут!'); }
     persist(); haptic('success'); playTone(660, 'triangle', 0.15, 0.18);
   }
-  function showCars() {
-    const nw = save.newItems;
-    let h = '<h1>🚗 Машины</h1>' + skinTabs('cars') + '<p>Выбрана: ' + (CAR_BY_ID[save.carSkin] || CAR_SKINS[0]).label + '</p><p style="font-size:12px;color:#94a3b8">Эта машина гонится за свинками во второй игре. Новые модели выпадают из рулетки.</p>';
-    CAR_SKINS.forEach(function(c) {
-      const own = save.carOwned.includes(c.id);
-      h += btn('car:' + c.id, carSwatch(c) + c.label + ' · ' + rarityTag(c.rarity) + ' · ' + (save.carSkin === c.id ? 'выбрана' : own ? 'выбрать' : 'только из рулетки') + (nw.includes('car:' + c.id) ? newTag() : ''), rarityClass(c.rarity), !own);
-    });
-    show(h + btn('collection', '📖 Коллекция') + btn('roulette', '🎰 Рулетка') + btn('back', 'Назад', 'main'));
-    clearNew('car');
-  }
+  function showCars() { showTrains(); }
   
   let shopFilter = 'all';
   function showShop() {
@@ -1668,7 +1679,7 @@ function allItems() {
   
 function showTrains() {
     const newSet = save.newItems;
-    let h='<h1>🚆 Сапсан</h1>'+skinTabs('trains')+'<p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
+    let h='<h1>🚋 Трамваи</h1>'+skinTabs('trains')+'<p>Выбран: '+(TRAIN_BY_ID[save.trainSkin]?.label || 'Сапсан')+'</p><p>Открытые модели:</p>';
     TRAIN_SKINS.forEach(t=>{ const own=save.trainOwned.includes(t.id); h+=btn('train:'+t.id, t.label+' · '+rarityTag(t.rarity)+' · '+(save.trainSkin===t.id?'выбран':own?'выбрать':'только из рулетки')+(newSet.includes('train:'+t.id)?newTag():''), rarityClass(t.rarity), !own); });
     show(h+btn('collection','📖 Коллекция')+btn('roulette','🎰 Рулетка')+btn('back','Назад','main'));
     clearNew('train');
@@ -1694,7 +1705,7 @@ function showTrains() {
     if (drop.type === 'pig') return RARITY[drop.id] || 'редкая';
     if (drop.type === 'train') return (TRAIN_BY_ID[drop.id] || {}).rarity || 'редкая';
     if (drop.type === 'boss') return (BOSS_BY_ID[drop.id] || {}).rarity || 'редкая';
-    return (CAR_BY_ID[drop.id] || {}).rarity || 'редкая';
+    return 'редкая';
   }
   function rouletteDrop(forceHigh) {
     const table = RARITY_CHANCE.filter(x => !forceHigh || x.id === 'legendary' || x.id === 'super');
@@ -1837,7 +1848,7 @@ function showTrains() {
     else if (drop.type === 'pig') { save.owned.push(drop.id); save.skin = drop.id; skinIdx = SKINS.findIndex(x => x.id === drop.id); save.newItems.push('pig:' + drop.id); }
     else if (drop.type === 'train') { save.trainOwned.push(drop.id); save.trainSkin = drop.id; save.newItems.push('train:' + drop.id); }
     else if (drop.type === 'boss') { save.bossOwned.push(drop.id); save.bossSkin = drop.id; save.newItems.push('boss:' + drop.id); }
-    else { save.carOwned.push(drop.id); save.carSkin = drop.id; save.newItems.push('car:' + drop.id); }
+    else if (drop.type === 'car') { const nextId = LEGACY_CAR_TO_TRAIN[drop.id]; if (nextId) { save.trainOwned.push(nextId); save.trainSkin = nextId; save.newItems.push('train:' + nextId); } }
     if (rarityTone(rar)) save.pity = 0;
     track('spins');
     persist();
@@ -1860,7 +1871,7 @@ function showCollection() {
     h += '<p style="font-size:12px;line-height:2">';
     RARITY_CHANCE.forEach(function(r) { const c = itemsOf(r.rarity); h += rarityTag(r.rarity) + ' ' + c[0] + '/' + c[1] + ' &nbsp; '; });
     h += '</p>';
-    [['pig','🐷 Свинки'],['train','🚆 Поезда'],['car','🚗 Машины'],['boss','👹 Боссы']].forEach(function(sec) {
+    [['pig','🐷 Свинки'],['train','🚋 Трамваи'],['boss','👹 Боссы']].forEach(function(sec) {
       const list = items.filter(x => x.type === sec[0]);
       h += '<h3>' + sec[1] + ' · ' + list.filter(x => x.owned).length + '/' + list.length + '</h3>' + grid + list.map(cell).join('') + '</div>';
     });
@@ -1976,7 +1987,7 @@ function dailyInfo() {
       '<div class="lb-avatar-wrap' + (r.frame ? ' frame-' + esc(r.frame) : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
       (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">n</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD'}[r.frame] || '') + '</span>' : '')) + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
-      '<div class="lb-score"><small' + scorePaint + '>🚆 ' + fmt(r.score || 0) + ' км</small><small' + scorePaint + '>🚗 ' + fmt(r.escapeScore || 0) + ' м</small><b' + scorePaint + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
+      '<div class="lb-score"><small' + scorePaint + '>🚆 ' + fmt(r.score || 0) + ' км</small><small' + scorePaint + '>🚕 ' + fmt(r.escapeScore || 0) + ' м</small><b' + scorePaint + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
 
   ensureHareTypewriter();
@@ -1990,7 +2001,7 @@ function dailyInfo() {
       .then(function(r) { if (!r.ok) throw new Error('bad'); return r.json(); })
       .then(function(list) {
         if (token !== topToken || mode !== 'menu') return;
-        let h = '<h1>🏆 Лидеры двух игр</h1><p>Сортировка по самому большому рекорду: 🚆 поезд (км) или 🚗 машинка (м).</p><div class="lb-list">';
+        let h = '<h1>🏆 Лидеры двух игр</h1><p>Сортировка по самому большому рекорду: 🚆 поезд (км) или 🚕 машинка (м).</p><div class="lb-list">';
         list.forEach(function(r, i) { h += lbRow(r, i + 1, myId != null && String(r.id) === String(myId)); });
         if (!list.length) h += '<p>Пока никого нет. Стань первым!</p>';
         if (myId != null && !list.some(function(r) { return String(r.id) === String(myId); })) h += lbRow(meRow, '—', true);
@@ -2295,9 +2306,9 @@ function dailyInfo() {
   const PASS_FREE = [40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,300,320,350,400,600];
   const PASS_PREM = [
     150, 'skin:owned:cat', 200, 'train:trainOwned:neon', 250,
-    'car:carOwned:car_neon', 300, 'boss:bossOwned:boss_king', 350,
+    'train:trainOwned:tram_car_neon', 300, 'boss:bossOwned:boss_king', 350,
     'skin:owned:prism', 400, 'frame:bpFrame:legendary', 450, 'train:trainOwned:gold', 500,
-    'skin:owned:aurora', 550, 'frame:bpFrame:champion', 600, 'car:carOwned:car_gold',
+    'skin:owned:aurora', 550, 'frame:bpFrame:champion', 600, 'train:trainOwned:tram_car_gold',
     650, 'boss:bossOwned:boss_king', 700, 'skin:owned:cosmic_rainbow', 750,
     'frame:bpFrame:rainbow', 800, 'train:trainOwned:tsc', 900, 1200
   ];
@@ -2389,6 +2400,9 @@ function dailyInfo() {
     Object.assign(save, remote);
     if (keepLocal) { save.coins = local.coins; save.paidApplied = local.paidApplied || 0; }
     ['owned', 'trainOwned', 'carOwned', 'bossOwned'].forEach(k => save[k] = [...new Set([...(local[k] || []), ...(remote[k] || [])])]);
+    save.carOwned.forEach(oldId => { const nextId = LEGACY_CAR_TO_TRAIN[oldId]; if (nextId && !save.trainOwned.includes(nextId)) save.trainOwned.push(nextId); });
+    if ((!hadSavedTrainSkin || save.trainSkin === 'sapsan') && LEGACY_CAR_TO_TRAIN[save.carSkin]) save.trainSkin = LEGACY_CAR_TO_TRAIN[save.carSkin];
+    save.newItems = (save.newItems || []).map(x => typeof x === 'string' && x.startsWith('car:') && LEGACY_CAR_TO_TRAIN[x.slice(4)] ? 'train:' + LEGACY_CAR_TO_TRAIN[x.slice(4)] : x);
     ['grip', 'dmg', 'hp', 'luck', 'boostlvl', 'freeSpinAt'].forEach(k => save[k] = Math.max(local[k] || 0, remote[k] || 0));
     save.ach = Object.assign({}, local.ach, remote.ach);
     save.stats = Object.assign({}, remote.stats);
@@ -3151,7 +3165,7 @@ function renderEscape() {
     ctx.fillRect(0, H * 0.93, W, 3);
     // Машина преследует стадо.
     const carX = W * 0.045, carY = H * 0.69 + Math.sin(escapeRun.carPulse) * 2;
-    drawCar(carX, carY, CAR_BY_ID[save.carSkin] || CAR_SKINS[0]);
+    drawCar(carX, carY, CAR_SKINS[0]);
     // Свинки бегут группой.
     pigs.forEach((pig, i) => {
       if (!pig.alive) return;
@@ -3578,6 +3592,187 @@ function renderEscape() {
   document.addEventListener('visibilitychange', function() { if (document.hidden) persist(); });
   persist();
   showMenu();
+    /* ===== ОБНОВЛЕНИЕ: трамвай, возрождение, рулетка за рекламу, топ, админка ===== */
+  const GRAD = {rainbow:'#f64,#fd5,#5d8,#5ce,#b7f', gold_gradient:'#fff7b0,#ffd400,#ff9d00,#fff27a', red_gradient:'#f99,#e11,#f66',
+    blue:'#7df,#26f', green:'#bf8,#0b6', purple:'#e9f,#72f', pink:'#fbd,#f28', ice:'#fff,#8ef,#fff', fire:'#fe5,#f60,#d11'};
+  const FRAMES = {neon:'#22d3ee', brightgold:'#ffd400', snow:'#e0f2fe', sakura:'#f472b6', toxic:'#84cc16'};
+  document.head.insertAdjacentHTML('beforeend','<style>'+Object.entries(FRAMES).map(([k,c])=>`.lb-row.frame-${k},.lb-avatar-wrap.frame-${k}{border:2px solid ${c};box-shadow:0 0 12px ${c}}.lb-avatar-wrap.frame-${k}{border-radius:50%}`).join('')+'</style>');
+  const _lbRow = lbRow;
+  // Каждый элемент таблицы лидеров окрашивается независимо: nickname, username и рекорд.
+  lbRow = function(r, rank, me) {
+    const d = document.createElement('div'); d.innerHTML = _lbRow(r, rank, me);
+    const colors = {
+      rainbow: 'linear-gradient(90deg,#ff647c,#ffb45c,#e8dc62,#70d58a,#55c9e8,#9b83f4,#ff75c8)',
+      gold_gradient: 'linear-gradient(90deg,#ffe6a0,#d6ad55,#fff0bd,#b98738)',
+      red_gradient: 'linear-gradient(90deg,#ff9aa4,#d45a70,#ffb1a8)',
+      blue: 'linear-gradient(90deg,#7dd3fc,#2563eb)', green: 'linear-gradient(90deg,#bef264,#059669)',
+      purple: 'linear-gradient(90deg,#e9d5ff,#7c3aed)', pink: 'linear-gradient(90deg,#fbcfe8,#db2777)',
+      ice: 'linear-gradient(90deg,#fff,#8eeaff,#fff)', fire: 'linear-gradient(90deg,#fde047,#f97316,#b91c1c)'
+    };
+    const apply = (selector, color) => d.querySelectorAll(selector).forEach(el => {
+      el.classList.remove('lb-rainbow','lb-gold-gradient','lb-red-gradient');
+      el.style.cssText = '';
+      if (!color || color === 'none') return;
+      if (colors[color]) {
+        el.style.cssText = `display:inline-block;width:fit-content;background:${colors[color]};-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none`;
+      } else if (/^#[0-9a-f]{6}$/i.test(color)) {
+        el.style.color = color; el.style.webkitTextFillColor = color; el.style.textShadow = 'none';
+      }
+    });
+    apply('.lb-name b', r.nameColor || null);
+    apply('.lb-name small', r.usernameColor || null);
+    apply('.lb-score small,.lb-score b', r.scoreColor || null);
+    return d.innerHTML;
+  };
+
+  // --- Возрождение: 500 монет, 1 раз за раунд ---
+  let revived = false, lastRun = 'play';
+  const _start = startGame, _startEsc = startEscape, _over = showOver, _escOver = showEscapeOver, _upd = update;
+  const duckHTML = duckBtn.innerHTML;
+  update = function(dt) { if (mode === 'play' || mode === 'boss') lastRun = mode; _upd(dt); };
+  startGame = function() { revived = false; duckBtn.innerHTML = duckHTML; _start(); };
+  const offerRevive = () => { if (!revived && !duel.active) screen.insertAdjacentHTML('afterbegin', btn('revive','❤️ Возродиться за 500 🪙','main', save.coins < 500)); };
+  showOver = function() { _over(); offerRevive(); };
+  showEscapeOver = function() { _escOver(); offerRevive(); };
+  function revive() {
+    if (revived || save.coins < 500) return;
+    revived = true; save.coins -= 500; persist(); started = true; screen.classList.remove('show');
+    if (backTo === 'escape-over') { mode = 'escape'; tram.heat = 0; tram.dead = false; escapeRun.obstacles = []; escapeRun.spawn = 2; gripBtn.style.display = 'none'; boostBtn.textContent = '⚡ УСКОРЕНИЕ'; }
+    else { initPigs(); obstacles = []; shieldTimer = 5; mode = lastRun; }
+  }
+
+  // --- Игра 2: трамвай и пантограф ---
+  const tram = { heat: 0, dead: false, limit: 2 };
+  startEscape = function() {
+    revived = false; _startEsc(); tram.heat = 0; tram.dead = false;
+    duckBtn.textContent = '⬇ ПАНТОГРАФ';
+    document.getElementById('locBanner').textContent = 'ЗИМНЯЯ МОСКВА';
+  };
+  updateEscape = function(dt) {
+    const R = escapeRun;
+    R.boostTimer = Math.max(0, R.boostTimer - dt); R.boostCooldown = Math.max(0, R.boostCooldown - dt);
+    R.speed = Math.min(560, 300 + R.distance * 0.012) * (R.boostTimer > 0 ? 1.5 : 1);
+    boostBtn.disabled = R.boostCooldown > 0;
+    const before = R.distance; R.distance += R.speed * dt * 0.1; track('escapeM', R.distance - before);
+    jumpTimer = Math.max(0, jumpTimer - dt);
+    isDucking = duckHeld && jumpTimer <= 0;
+    duckBtn.classList.toggle('active', isDucking);
+    tram.heat = Math.max(0, tram.heat + (isDucking ? dt : -dt * 1.5));
+    R.spawn -= dt;
+    if (R.spawn <= 0) { R.obstacles.push({ x: W + 100, type: Math.random() < 0.5 ? 'bridge' : 'branch' }); R.spawn = 1.2 + Math.random() * 0.8; }
+    const tx = W * 0.28;
+    let why = tram.heat >= tram.limit ? 'Пантограф держали слишком долго, свинка сгорела!' : '';
+    R.obstacles.forEach(o => {
+      o.x -= R.speed * dt;
+      if (Math.abs(o.x - tx) < 28) {
+        const lift = jumpTimer > 0 ? Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5 * JUMP_MAX : 0;
+        if (o.type === 'bridge' && !isDucking) why = 'Пантограф врезался в мост!';
+        if (o.type === 'branch' && lift < JUMP_CLEAR) why = 'Свинка не перепрыгнула ветку!';
+      }
+    });
+    R.obstacles = R.obstacles.filter(o => o.x > -100);
+    while (R.coinsPaid < Math.floor(R.distance / CAR_STEP_M)) { const m = ++R.coinsPaid * CAR_STEP_M; giveCoins(Math.min(CAR_MAX, CAR_BASE + CAR_GROW * Math.floor(m / CAR_GROW_M))); }
+    document.getElementById('distVal').textContent = fmt(R.distance) + ' м';
+    document.getElementById('pigsVal').textContent = '1 / 1';
+    if (why) { tram.dead = true; haptic('error'); showEscapeOver(); toast(why); }
+  };
+  renderEscape = function() {
+    const c = ctx, gy = H * 0.76, t = escapeRun.distance * 10, tx = W * 0.28;
+    c.setTransform(perf.scale, 0, 0, perf.scale, 0, 0);
+    const box = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
+    const tri = (x, y, w, h, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x, y - h); c.lineTo(x + w / 2, y); c.fill(); };
+    const sky = c.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, '#1b2a4a'); sky.addColorStop(1, '#c9b7c9'); box(0, 0, W, H, sky);
+    const span = 620, shift = (t * 0.15) % span;
+    for (let x = -shift; x < W + span; x += span) {
+      // высотка
+      box(x + 40, gy - 110, 130, 110, '#4a5578'); box(x + 75, gy - 170, 60, 60, '#4a5578'); box(x + 93, gy - 200, 24, 30, '#4a5578'); tri(x + 105, gy - 200, 14, 45, '#e2e8f0');
+      // кремлёвская стена и башня
+      box(x + 200, gy - 50, 200, 50, '#8b3a3a'); for (let i = 0; i < 10; i++) box(x + 202 + i * 20, gy - 60, 11, 10, '#8b3a3a');
+      box(x + 280, gy - 125, 40, 80, '#9f4444'); tri(x + 300, gy - 125, 46, 60, '#2f6f5e'); c.fillStyle = '#ff4d4d'; c.fillText('★', x + 295, gy - 185);
+      // купола
+      box(x + 450, gy - 80, 90, 80, '#d6c7b0'); [465, 495, 525].forEach((d, i) => { const y = gy - (i === 1 ? 105 : 88); box(x + d - 6, y, 12, 30, '#d6c7b0'); c.fillStyle = '#e8b931'; c.beginPath(); c.arc(x + d, y, 13, 0, 7); c.fill(); tri(x + d, y - 8, 14, 18, '#e8b931'); });
+    }
+    box(0, gy, W, H - gy, '#e8eef6'); box(0, gy + 8, W, 4, '#64748b');
+    c.fillStyle = '#fff'; for (let i = 0; i < 60; i++) { c.beginPath(); c.arc((i * 137 + W * 9 - t * 0.3 % W) % W, (i * 71 + Date.now() / 25) % H, 1 + i % 3 * 0.6, 0, 7); c.fill(); }
+    const lift = jumpLift(), roof = gy - 62, wire = roof - 72, py = roof - lift;
+    box(0, wire, W, 2, '#111827');
+    const tramSkin = TRAIN_BY_ID[save.trainSkin] || TRAIN_BY_ID.sapsan;
+    box(tx - 80, roof, 140, 52, tramSkin.color); box(tx - 80, roof, 140, 7, tramSkin.stripe);
+    for (let i = 0; i < 4; i++) box(tx - 70 + i * 33, roof + 12, 24, 20, '#fde68a');
+    c.fillStyle = '#1f2937'; [-55, 35].forEach(d => { c.beginPath(); c.arc(tx + d, gy + 1, 9, 0, 7); c.fill(); });
+    const top = isDucking ? roof - 16 : wire;
+    c.strokeStyle = '#111827'; c.lineWidth = 3; c.beginPath(); c.moveTo(tx - 45, roof); c.lineTo(tx - 25, (roof + top) / 2); c.lineTo(tx - 45, top); c.moveTo(tx - 60, top); c.lineTo(tx - 30, top); c.stroke();
+    c.font = (isDucking ? 24 : 34) + 'px sans-serif'; c.fillText(tram.heat > 1.4 ? '🥵' : '🐷', tx - 14, py - 3); c.font = '14px sans-serif';
+    escapeRun.obstacles.forEach(o => {
+      if (o.type === 'bridge') { box(o.x - 22, 0, 44, roof - 38, '#57534e'); box(o.x - 30, roof - 42, 60, 8, '#facc15'); }
+      else { box(o.x - 14, roof - 16, 28, 9, '#5b3a1e'); box(o.x - 3, roof - 30, 6, 18, '#5b3a1e'); box(o.x + 6, 0, 5, roof - 12, '#5b3a1e'); }
+    });
+    box(14, H * 0.14, 120, 10, '#0008'); box(14, H * 0.14, 120 * Math.min(1, tram.heat / tram.limit), 10, tram.heat > 1.4 ? '#ef4444' : '#f59e0b');
+    c.fillStyle = '#fff'; c.fillText('Нагрев пантографа', 14, H * 0.14 - 5);
+  };
+
+  // --- Рулетка: бесплатный прокрут за рекламу (до 1 в день) ---
+  const AD_LIMIT = 1; let adOk = false;
+  const adsLeft = () => AD_LIMIT - (save.adSpinDay === dayKey() ? save.adSpins || 0 : 0);
+  const _roul = showRoulette, _spin = doSpin;
+  showRoulette = function(m, d) {
+    _roul(m, d);
+    const b = screen.querySelector('[data-act="spin-free"]'); if (!b) return;
+    const bonus = save.freeSpinAt === 0;
+    b.disabled = !bonus && adsLeft() <= 0; b.textContent = bonus ? '🎁 Бонусный прокрут' : '📺 Прокрут за рекламу (' + Math.max(0, adsLeft()) + ')';
+    screen.querySelectorAll('p').forEach(p => { if (p.textContent.startsWith('Бесплатный прокрут')) p.remove(); });
+  };
+  doSpin = function(free) {
+    if (!free || spinFinish) return _spin(free);
+    if (save.freeSpinAt !== 0) {
+      if (!adOk) return watchSpinAd();
+      adOk = false; const n = adsLeft(); save.adSpinDay = dayKey(); save.adSpins = AD_LIMIT - n + 1; save.freeSpinAt = 0;
+    }
+    _spin(true);
+  };
+  function watchSpinAd() {
+    if (adsLeft() <= 0) return;
+    if (!customAd.title && !customAd.text && !customAd.image) return toast('Сейчас нет настроенной рекламы.');
+    show('<h1>📢 Реклама</h1>' + (customAd.image ? '<img style="max-width:100%;max-height:240px" src="' + adEsc(customAd.image) + '">' : '') + '<h2>' + adEsc(customAd.title || '') + '</h2><p>' + adEsc(customAd.text || '') + '</p>' + (safeAdUrl(customAd.url) ? btn('ad-open-channel','↗ Открыть') : '') + btn('ad-spin','Подожди 10 с','main',true) + btn('menu','Закрыть'));
+    const b = screen.querySelector('[data-act="ad-spin"]'); let s = 10;
+    const id = setInterval(() => { if (!b.isConnected) return clearInterval(id); b.textContent = --s ? 'Подожди ' + s + ' с' : '🎰 Крутить'; if (!s) { b.disabled = false; clearInterval(id); } }, 1000);
+  }
+
+  // --- Онлайн-список и админка ---
+  const _menu = showMenu, _admin = showAdminPanel;
+  showMenu = function() {
+    _menu();
+    const el = document.getElementById('onlineCount');
+    if (el) el.insertAdjacentHTML('afterend', '<button data-act="online" title="Кто играет" style="width:auto;padding:4px 10px">🟢</button>');
+  };
+  async function showOnline() {
+    mode = 'menu'; let h;
+    try { const d = await (await fetch(API_BASE + '/api/online/list')).json(); h = d.players.map(p => '<p>🟢 ' + adEsc(p.name) + (p.username ? ' @' + adEsc(p.username) : '') + '</p>').join('') || '<p>Сейчас никого нет.</p>'; }
+    catch (e) { h = '<p>Не удалось загрузить список. Проверь, обновлён ли сервер.</p>'; }
+    show('<h1>Сейчас играют</h1>' + h + btn('menu','Назад','main'));
+  }
+  const opts = o => Object.entries(o).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  showAdminPanel = function(msg) {
+    _admin(msg);
+    const at = screen.querySelector('[data-act="admin-coins"]'); if (!at) return;
+    at.insertAdjacentHTML('afterend', '<hr><b>Боевой пропуск другому игроку</b>' + btn('admin-bp','🎟️ Выдать выбранному игроку','main') +
+      '<hr><b>Цвет по частям</b><select id="admPart">' + opts({name_color:'Ник', username_color:'Username', score_color:'Рекорд'}) + '</select><select id="admColor">' +
+      opts({none:'Обычный', rainbow:'Радуга', gold_gradient:'Яркое золото', red_gradient:'Красный', blue:'Синий', green:'Зелёный', purple:'Фиолетовый', pink:'Розовый', ice:'Лёд', fire:'Огонь'}) + '</select>' + btn('admin-paint','🎨 Применить') +
+      '<hr><b>Новые рамки</b><select id="admFrame">' + opts({neon:'Неон', brightgold:'Яркое золото', snow:'Снег', sakura:'Сакура', toxic:'Токсик'}) + '</select>' + btn('admin-frame','🖼️ Выдать рамку'));
+  };
+  const val = id => document.getElementById(id).value;
+  screen.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const a = b.dataset.act;
+    if (a === 'revive') revive();
+    else if (a === 'online') showOnline();
+    else if (a === 'ad-spin') { adOk = true; showRoulette(); doSpin(true); }
+    else if (a === 'admin-bp') adminAction('bp_grant');
+    else if (a === 'admin-paint') adminAction('color:' + val('admPart') + ':' + val('admColor'));
+    else if (a === 'admin-frame') adminAction('newframe:' + val('admFrame'));
+  });
+
+  if (screen.classList.contains('show') && screen.querySelector('[data-act="escape-start"]')) showMenu();
   requestAnimationFrame(loop);
 </script>
 </body>

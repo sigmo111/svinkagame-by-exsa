@@ -1353,13 +1353,13 @@ canvas { image-rendering: auto; }
       (url ? '<a class="custom-ad-open" href="'+adEsc(url)+'" target="_blank" rel="noopener noreferrer">'+adEsc(customAd.button || 'Открыть канал')+' ↗</a>' : '<div style="font-size:12px;color:#fbbf24">Ссылка на рекламу пока не указана</div>') + '</div>';
   }
   function isAdAdmin() { return !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id) === '6276037050'); }
-  let adminPlayers = [], adminPlayersLoaded = false;
+  let adminPlayers = [], adminPlayersLoaded = false, shieldChannelId = '', shieldChannelLoaded = false;
   function showAdminPanel(message) {
     if (!isAdAdmin()) { toast('Панель доступна только администратору'); return; }
     mode = 'menu'; backTo = 'menu';
     const options = adminPlayers.map(p => '<option value="'+adEsc(p.id)+'">'+adEsc(p.name || 'Игрок')+(p.username ? ' (@'+adEsc(p.username)+')' : '')+' · ID '+adEsc(p.id)+'</option>').join('');
     show('<h1>🛠️ Панель администратора</h1><p style="font-size:12px;color:#94a3b8">Изменения применяются на сервере и сохраняются у выбранного игрока.</p>' +
-      '<div class="admin-panel"><label>Игрок из таблицы лидеров</label><select id="adminPlayerSelect"><option value="">— выбери игрока —</option>'+options+'</select>'+
+      '<div class="admin-panel"><b>🛡️ Канал для проверки подписки на щит</b><p style="font-size:12px;color:#94a3b8;margin:6px 0">Это отдельный канал для второго бота. Настройка рекламного бота ADS_CHANNEL_ID не меняется.</p><label>ID канала (-100...) или публичный @username</label><input id="shieldChannelId" type="text" maxlength="128" placeholder="-1001234567890 или @mychannel" value="'+adEsc(shieldChannelId)+'"><small style="display:block;color:#94a3b8;margin:5px 0 8px">Второй бот SHIELD_BOT_TOKEN должен быть администратором этого канала.</small>'+btn('admin-shield-channel-save','💾 Сохранить канал','main')+'<hr style="border-color:#334155;margin:14px 0"><label>Игрок из таблицы лидеров</label><select id="adminPlayerSelect"><option value="">— выбери игрока —</option>'+options+'</select>'+
       '<label>Или Telegram ID игрока</label><input id="adminPlayerId" type="text" inputmode="numeric" placeholder="Например: 123456789">'+
       '<label>Количество монет для начисления</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+
       btn('admin-coins','🪙 Выдать монеты','main')+
@@ -1369,6 +1369,25 @@ canvas { image-rendering: auto; }
       '<hr style="border-color:#334155;margin:14px 0"><b>Игроки в таблице</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<div class="admin-player">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'</div>').join('') : '<p>Загрузка списка…</p>')+'</div>'+
       btn('admin-refresh','↻ Обновить список')+'</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
     if (!adminPlayersLoaded) loadAdminPlayers();
+    if (!shieldChannelLoaded) loadShieldChannelSetting();
+  }
+  function loadShieldChannelSetting() {
+    if (!isAdAdmin() || !tg || !tg.initData) return;
+    fetch(API_BASE + '/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action:'shield_channel_get'})})
+      .then(r=>r.ok?r.json():r.json().then(d=>Promise.reject(new Error(d.error||'Не удалось загрузить канал'))))
+      .then(d=>{ shieldChannelId=String(d.shieldChannelId||''); shieldChannelLoaded=true; if(mode==='menu') showAdminPanel(); })
+      .catch(e=>toast(e.message||'Не удалось загрузить канал для щита'));
+  }
+  async function saveShieldChannelSetting() {
+    if (!isAdAdmin()) { toast('Нет доступа'); return; }
+    if (!tg || !tg.initData) { toast('Открой игру через Telegram'); return; }
+    const channelId=String((document.getElementById('shieldChannelId')||{}).value||'').trim();
+    if (!channelId) { toast('Укажи ID или @username канала'); return; }
+    try {
+      const r=await fetch(API_BASE+'/api/admin/players',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action:'shield_channel_set',channelId})});
+      const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Не удалось сохранить канал');
+      shieldChannelId=String(d.shieldChannelId||channelId); shieldChannelLoaded=true; showAdminPanel('Канал для проверки подписки на щит сохранён!');
+    } catch(e) { toast(e.message||'Не удалось сохранить канал'); }
   }
   function loadAdminPlayers() {
     if (!isAdAdmin() || !tg || !tg.initData) return;
@@ -2040,6 +2059,7 @@ function dailyInfo() {
     else if (act === 'ad-editor') showAdEditor();
     else if (act === 'admin-panel') showAdminPanel();
     else if (act === 'admin-refresh') { adminPlayersLoaded=false; loadAdminPlayers(); }
+    else if (act === 'admin-shield-channel-save') saveShieldChannelSetting();
     else if (act === 'admin-coins') adminAction('coins');
     else if (act === 'admin-bp-self') adminAction('bp_grant_self');
     else if (act === 'admin-rainbow') adminAction('rainbow');

@@ -2149,6 +2149,9 @@ function dailyInfo() {
     else if (act === 'admin-frame-hare') adminAction('frame_hare');
     else if (act.startsWith('admin-frame-') && act !== 'admin-frame-hare' && act !== 'admin-frame-none') adminAction('frame_' + act.slice('admin-frame-'.length));
     else if (act === 'admin-frame-none') adminAction('frame_none');
+    // Banner actions must be handled here, before the generic shop fallback below.
+    else if (act === 'admin-banner-save') { e.preventDefault(); e.stopImmediatePropagation(); savePlayerBanner(); }
+    else if (act === 'admin-banner-remove') { e.preventDefault(); e.stopImmediatePropagation(); removePlayerBanner(); }
     else if (act === 'ad-save') {
       if (!isAdAdmin()) { toast('Нет доступа к редактору рекламы'); showMenu(); return; }
       customAd.title = (document.getElementById('adTitle') || {}).value || '';
@@ -3887,8 +3890,6 @@ function renderEscape() {
     else if (a === 'admin-bp') adminAction('bp_grant');
     else if (a === 'admin-paint') adminAction('color:' + val('admPart') + ':' + val('admColor'));
     else if (a === 'admin-frame') adminAction('newframe:' + val('admFrame'));
-    else if (a === 'admin-banner-save') savePlayerBanner();
-    else if (a === 'admin-banner-remove') removePlayerBanner();
   });
 
   if (screen.classList.contains('show') && screen.querySelector('[data-act="escape-start"]')) showMenu();

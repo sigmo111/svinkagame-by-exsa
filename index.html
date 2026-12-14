@@ -699,6 +699,7 @@ canvas { image-rendering: auto; }
     .ad-editor label{display:block;color:#cbd5e1;font-size:12px;font-weight:800;margin:10px 0 5px}
     .ad-editor input[type=text],.ad-editor input[type=url],.ad-editor textarea{width:100%;padding:11px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#fff;font:inherit;font-size:14px;user-select:text;-webkit-user-select:text}
     .ad-editor textarea{min-height:72px;resize:vertical}.ad-editor input[type=file]{width:100%;font-size:12px;color:#cbd5e1}
+    .admin-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:14px 0}.admin-tab{padding:9px 5px;border:1px solid #475569;border-radius:9px;background:#1e293b;color:#cbd5e1;font:700 12px inherit;cursor:pointer}.admin-tab.active{background:linear-gradient(120deg,#7c3aed,#db2777);border-color:#e879f9;color:#fff;box-shadow:0 0 12px #a855f755}.admin-tab-panel{padding:10px 0 2px;border-top:1px solid #334155}.admin-target{padding:10px;border:1px solid #475569;border-radius:10px;background:#111827}.admin-target>b{color:#f8fafc}.admin-tab-panel button{margin-top:7px}
     .admin-panel{max-width:560px;margin:10px auto;padding:14px;border:1px solid rgba(168,85,247,.55);border-radius:15px;background:rgba(15,23,42,.96);text-align:left}.admin-panel label{display:block;color:#cbd5e1;font-size:12px;font-weight:800;margin:10px 0 5px}.admin-panel input,.admin-panel select{width:100%;padding:11px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#fff;font:inherit;font-size:14px;user-select:text;-webkit-user-select:text}.admin-player{padding:8px;margin:5px 0;border:1px solid #334155;border-radius:8px;font-size:12px;color:#cbd5e1}
     .ad-preview{width:100%;max-height:170px;object-fit:cover;border-radius:10px;margin-top:8px;display:none}
 
@@ -1378,22 +1379,31 @@ canvas { image-rendering: auto; }
   }
   function isAdAdmin() { return !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id) === '6276037050'); }
   let adminPlayers = [], adminPlayersLoaded = false, shieldChannelId = '', shieldChannelLoaded = false;
+  let adminActiveTab = 'player';
   function showAdminPanel(message) {
     if (!isAdAdmin()) { toast('Панель доступна только администратору'); return; }
     mode = 'menu'; backTo = 'menu';
     const options = adminPlayers.map(p => '<option value="'+adEsc(p.id)+'">'+adEsc(p.name || 'Игрок')+(p.username ? ' (@'+adEsc(p.username)+')' : '')+' · ID '+adEsc(p.id)+'</option>').join('');
-    show('<h1>🛠️ Панель администратора</h1><p style="font-size:12px;color:#94a3b8">Изменения применяются на сервере и сохраняются у выбранного игрока.</p>' +
-      '<div class="admin-panel"><b>🛡️ Канал для проверки подписки на щит</b><p style="font-size:12px;color:#94a3b8;margin:6px 0">Это отдельный канал для второго бота. Настройка рекламного бота ADS_CHANNEL_ID не меняется.</p><label>ID канала (-100...) или публичный @username</label><input id="shieldChannelId" type="text" maxlength="128" placeholder="-1001234567890 или @mychannel" value="'+adEsc(shieldChannelId)+'"><small style="display:block;color:#94a3b8;margin:5px 0 8px">Второй бот SHIELD_BOT_TOKEN должен быть администратором этого канала.</small>'+btn('admin-shield-channel-save','💾 Сохранить канал','main')+'<hr style="border-color:#334155;margin:14px 0"><label>Игрок из таблицы лидеров</label><select id="adminPlayerSelect"><option value="">— выбери игрока —</option>'+options+'</select>'+
-      '<label>Или Telegram ID игрока</label><input id="adminPlayerId" type="text" inputmode="numeric" placeholder="Например: 123456789">'+
-      '<label>Количество монет для начисления</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+
-      btn('admin-coins','🪙 Выдать монеты','main')+
-      '<hr style="border-color:#334155;margin:14px 0"><b>🎟️ Боевой пропуск</b><p style="font-size:12px;color:#94a3b8">Выдаёт платную ветку боевого пропуска твоему аккаунту на текущий сезон.</p>'+btn('admin-bp-self','⭐ Выдать себе платный боевой пропуск','rarity-super')+
-      '<hr style="border-color:#334155;margin:14px 0"><b>🌈 Оформление ника</b>'+
-      btn('admin-rainbow','🌈 Выдать радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент ника','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент ника','rarity-legendary')+btn('admin-normal','Убрать оформление ника')+ '<hr style="border-color:#334155;margin:14px 0"><b>🖼️ Кастомные рамки аватара</b><p style="font-size:12px;color:#94a3b8">Выдавай игроку уникальную рамку: NE ADMIN, АДМИН, МОДЕРАТОР, РАЗРАБОТЧИК, VIP, ЛОХ, ОГОНЬ, ЛЁД и ТЕНЬ.</p>' + btn('admin-frame-hare','👾 Выдать рамку «NE ADMIN»','rarity-rainbow')+btn('admin-frame-admin','👑 Рамка АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ Рамка МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ Рамка РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 Рамка VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 Рамка ЛОХ','')+btn('admin-frame-fire','🔥 Рамка ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ Рамка ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 Рамка ТЕНЬ','rarity-epic')+btn('admin-frame-none','Убрать кастомную рамку')+
-      '<hr style="border-color:#334155;margin:14px 0"><b>Игроки в таблице</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<div class="admin-player">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'</div>').join('') : '<p>Загрузка списка…</p>')+'</div>'+
-      btn('admin-refresh','↻ Обновить список')+'</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
+    const tab = (id,label) => '<button type="button" class="admin-tab'+(adminActiveTab===id?' active':'')+'" data-action="admin-tab-'+id+'">'+label+'</button>';
+    const panel = (id,html) => '<section class="admin-tab-panel" data-admin-panel="'+id+'" style="display:'+(adminActiveTab===id?'block':'none')+'">'+html+'</section>';
+    show('<h1>🛠️ Панель администратора</h1><p style="font-size:12px;color:#94a3b8">Все инструменты собраны в одном окне. Сначала выбери игрока, затем открой нужную вкладку.</p>' +
+      '<div class="admin-panel"><div class="admin-target"><b>🎯 Кому применяем изменения</b><label>Игрок из таблицы лидеров</label><select id="adminPlayerSelect"><option value="">— выбери игрока —</option>'+options+'</select><label>Или Telegram ID игрока</label><input id="adminPlayerId" type="text" inputmode="numeric" placeholder="Например: 123456789"></div>'+
+      '<nav class="admin-tabs">'+tab('player','👥 Игроки')+tab('coins','🪙 Монеты')+tab('pass','🎟️ Пропуск')+tab('colors','🌈 Цвет ника')+tab('frames','🖼️ Рамки')+tab('shield','🛡️ Щит')+'</nav>'+
+      panel('player','<b>Игроки в таблице лидеров</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<div class="admin-player">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'</div>').join('') : '<p>Загрузка списка…</p>')+'</div>'+btn('admin-refresh','↻ Обновить список'))+
+      panel('coins','<b>🪙 Выдача монет</b><label>Количество монет</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+btn('admin-coins','🪙 Выдать монеты','main'))+
+      panel('pass','<b>🎟️ Боевой пропуск</b><p style="font-size:12px;color:#94a3b8">Платная ветка текущего сезона будет выдана твоему аккаунту.</p>'+btn('admin-bp-self','⭐ Выдать себе платный боевой пропуск','rarity-super'))+
+      panel('colors','<b>🌈 Цвет и оформление ника</b><p style="font-size:12px;color:#94a3b8">Выбери оформление для указанного выше игрока.</p>'+btn('admin-rainbow','🌈 Радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент','rarity-legendary')+btn('admin-normal','Убрать оформление ника'))+
+      panel('frames','<b>🖼️ Выдача рамки аватара</b><p style="font-size:12px;color:#94a3b8">Рамка назначается выбранному игроку и отображается в таблице лидеров.</p>'+btn('admin-frame-hare','👾 NE ADMIN','rarity-rainbow')+btn('admin-frame-admin','👑 АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 ЛОХ')+btn('admin-frame-fire','🔥 ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 ТЕНЬ','rarity-epic')+btn('admin-frame-none','Убрать рамку'))+
+      panel('shield','<b>🛡️ Канал для проверки подписки на щит</b><p style="font-size:12px;color:#94a3b8;margin:6px 0">Отдельный канал второго бота. Настройка ADS_CHANNEL_ID не меняется.</p><label>ID канала (-100...) или публичный @username</label><input id="shieldChannelId" type="text" maxlength="128" placeholder="-1001234567890 или @mychannel" value="'+adEsc(shieldChannelId)+'"><small style="display:block;color:#94a3b8;margin:5px 0 8px">Бот SHIELD_BOT_TOKEN должен быть администратором канала.</small>'+btn('admin-shield-channel-save','💾 Сохранить канал','main'))+
+      '</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
     if (!adminPlayersLoaded) loadAdminPlayers();
     if (!shieldChannelLoaded) loadShieldChannelSetting();
+  }
+  function switchAdminTab(name) {
+    if (!['player','coins','pass','colors','frames','shield'].includes(name)) return;
+    adminActiveTab=name;
+    document.querySelectorAll('.admin-tab').forEach(el=>el.classList.toggle('active',el.getAttribute('data-action')==='admin-tab-'+name));
+    document.querySelectorAll('[data-admin-panel]').forEach(el=>el.style.display=el.getAttribute('data-admin-panel')===name?'block':'none');
   }
   function loadShieldChannelSetting() {
     if (!isAdAdmin() || !tg || !tg.initData) return;
@@ -2076,6 +2086,7 @@ function dailyInfo() {
     else if (act === 'ad-open-channel') openRewardChannel();
     else if (act === 'ad-editor') showAdEditor();
     else if (act === 'admin-panel') showAdminPanel();
+    else if (act.startsWith('admin-tab-')) switchAdminTab(act.slice('admin-tab-'.length));
     else if (act === 'admin-refresh') { adminPlayersLoaded=false; loadAdminPlayers(); }
     else if (act === 'admin-shield-channel-save') saveShieldChannelSetting();
     else if (act === 'admin-coins') adminAction('coins');
@@ -3670,11 +3681,15 @@ function renderEscape() {
     const tx = W * 0.28;
     let why = tram.heat >= tram.limit ? 'Пантограф держали слишком долго, свинка сгорела!' : '';
     R.obstacles.forEach(o => {
+      const previousX = o.x;
       o.x -= R.speed * dt;
-      if (Math.abs(o.x - tx) < 28) {
-        const lift = jumpTimer > 0 ? Math.sin(Math.PI * jumpTimer / jumpDur) * 2.5 * JUMP_MAX : 0;
+      // Широкое окно столкновения: игроку не нужно попасть в один-единственный кадр.
+      if (!o.hit && previousX >= tx - 42 && o.x <= tx + 42) {
+        o.hit = true;
+        const lift = jumpLift();
         if (o.type === 'bridge' && !isDucking) why = 'Пантограф врезался в мост!';
-        if (o.type === 'branch' && lift < JUMP_CLEAR) why = 'Свинка не перепрыгнула ветку!';
+        // Ветка теперь находится на уровне крыши трамвая; достаточно обычного прыжка.
+        if (o.type === 'branch' && lift < 18) why = 'Свинка не перепрыгнула ветку!';
       }
     });
     R.obstacles = R.obstacles.filter(o => o.x > -100);
@@ -3726,10 +3741,12 @@ function renderEscape() {
         // Низкий мост: перекрывает верх трамвая, пантограф нужно опустить.
         box(o.x - 22, 0, 44, roof - 38, '#57534e'); box(o.x - 30, roof - 42, 60, 8, '#facc15');
       } else {
-        // Упавшая ветка лежит на рельсах, а не свисает с неба — её хорошо видно для прыжка.
-        box(o.x - 28, gy - 19, 56, 12, '#5b3a1e');
-        box(o.x - 12, gy - 29, 7, 13, '#704323');
-        box(o.x + 9, gy - 27, 7, 11, '#704323');
+        // Ветка лежит прямо на крыше трамвая, хорошо заметна и реально перепрыгивается.
+        box(o.x - 31, roof - 13, 62, 15, '#5b3a1e');
+        box(o.x - 17, roof - 23, 8, 13, '#704323');
+        box(o.x + 10, roof - 21, 8, 11, '#704323');
+        c.strokeStyle = '#d6a56b'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(o.x - 26, roof - 10); c.lineTo(o.x + 25, roof - 10); c.stroke();
       }
     });
     box(14, H * 0.14, 120, 10, '#0008'); box(14, H * 0.14, 120 * Math.min(1, tram.heat / tram.limit), 10, tram.heat > 1.4 ? '#ef4444' : '#f59e0b');

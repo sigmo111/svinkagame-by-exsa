@@ -1450,7 +1450,7 @@ canvas { image-rendering: auto; }
       panel('coins','<b>🪙 Выдача монет</b><label>Количество монет</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+btn('admin-coins','🪙 Выдать монеты','main'))+
       panel('pass','<b>🎟️ Боевой пропуск</b><p style="font-size:12px;color:#94a3b8">Выдача платной ветки себе или выбранному игроку.</p>'+btn('admin-bp-self','⭐ Выдать себе платный боевой пропуск','rarity-super')+btn('admin-bp','🎟️ Выдать выбранному игроку','main'))+
       panel('colors','<b>🎨 Оформление элемента</b><div class="admin-color-tools"><label>Что изменить</label><select id="admPart"><option value="name_color">Ник</option><option value="username_color">Username</option><option value="score_color">Рекорд</option></select><label>Цвет</label><select id="admColor"><option value="none">Обычный</option><option value="rainbow">🌈 Радуга</option><option value="gold_gradient">✨ Золото</option><option value="red_gradient">🔥 Красный</option><option value="blue">💧 Синий</option><option value="green">🍀 Зелёный</option><option value="purple">🔮 Фиолетовый</option><option value="pink">🌸 Розовый</option><option value="ice">❄️ Лёд</option><option value="fire">🔥 Огонь</option></select>'+btn('admin-paint','Применить цвет','main')+'</div>')+
-      panel('frames','<b>🖼️ Выдача рамки аватара</b><p style="font-size:12px;color:#94a3b8">Рамка назначается выбранному игроку и отображается в таблице лидеров.</p>'+btn('admin-frame-hare','👾 NE ADMIN','rarity-rainbow')+btn('admin-frame-admin','👑 АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 ЛОХ')+btn('admin-frame-fire','🔥 ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 ТЕНЬ','rarity-epic')+'<hr><b>✨ Дополнительные рамки</b><select id="admFrame"><option value="neon">Неон</option><option value="brightgold">Яркое золото</option><option value="snow">Снег</option><option value="sakura">Сакура</option><option value="toxic">Токсик</option></select>'+btn('admin-frame','🖼️ Выдать выбранную рамку','main')+btn('admin-frame-none','Убрать рамку'))+
+      panel('frames','<b>🖼️ Оформление рамки</b><div class="admin-color-tools"><label>Рамка игрока</label><select id="admFrame"><option value="frame_hare">👾 NE ADMIN</option><option value="frame_admin">👑 АДМИН</option><option value="frame_moderator">🛡️ МОДЕРАТОР</option><option value="frame_developer">⚙️ РАЗРАБОТЧИК</option><option value="frame_vip">💎 VIP</option><option value="frame_lokh">🤡 ЛОХ</option><option value="frame_fire">🔥 ОГОНЬ</option><option value="frame_ice">❄️ ЛЁД</option><option value="frame_shadow">🌑 ТЕНЬ</option><option value="newframe:neon">✨ Неон</option><option value="newframe:brightgold">🌟 Яркое золото</option><option value="newframe:snow">❄️ Снег</option><option value="newframe:sakura">🌸 Сакура</option><option value="newframe:toxic">☢️ Токсик</option></select>'+btn('admin-frame-apply','🖼️ Применить рамку','main')+btn('admin-frame-none','Убрать рамку')+'</div>')+
       panel('banner','<b>🪧 Баннер выбранного игрока</b><div class="admin-color-tools"><label>Изображение JPG / PNG</label><input id="adminBannerFile" type="file" accept="image/jpeg,image/png"><label>Прозрачность</label><input id="adminBannerOpacity" type="range" min="20" max="85" value="45" style="padding:0"><img id="adminBannerPreview" alt="Предпросмотр баннера" style="display:none;width:100%;max-height:90px;object-fit:cover;border-radius:8px;margin:6px 0;opacity:.7">'+btn('admin-banner-save','Установить баннер','main')+btn('admin-banner-remove','Удалить баннер')+'</div>')+
       panel('shield','<b>🛡️ Канал для проверки подписки на щит</b><p style="font-size:12px;color:#94a3b8;margin:6px 0">Отдельный канал второго бота. Настройка ADS_CHANNEL_ID не меняется.</p><label>ID канала (-100...) или публичный @username</label><input id="shieldChannelId" type="text" maxlength="128" placeholder="-1001234567890 или @mychannel" value="'+adEsc(shieldChannelId)+'"><small style="display:block;color:#94a3b8;margin:5px 0 8px">Бот SHIELD_BOT_TOKEN должен быть администратором канала.</small>'+btn('admin-shield-channel-save','💾 Сохранить канал','main'))+
       '</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
@@ -2078,43 +2078,20 @@ function dailyInfo() {
   loadSharedAd();
   const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   let lastSubmittedTrain = 0, lastSubmittedEscape = 0, topToken = 0;
-  // Базовые значения, подтверждённые сервером при последней загрузке.
-  // Они защищают от старого открытого устройства после ручного изменения рекорда.
-  let serverScoreBaseline = 0, serverEscapeBaseline = 0;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function submitScore() {
     const trainScore = Math.floor(bestDistance);
     const escapeScore = Math.floor(bestEscapeDistance);
-    if (!tg || !tg.initData || !synced || (trainScore <= lastSubmittedTrain && escapeScore <= lastSubmittedEscape)) return Promise.resolve();
+    if (!tg || !tg.initData || (trainScore <= lastSubmittedTrain && escapeScore <= lastSubmittedEscape)) return Promise.resolve();
     const prevTrain = lastSubmittedTrain, prevEscape = lastSubmittedEscape;
     lastSubmittedTrain = Math.max(lastSubmittedTrain, trainScore);
     lastSubmittedEscape = Math.max(lastSubmittedEscape, escapeScore);
     return fetch(API_BASE + '/api/score', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        initData: tg.initData, score: trainScore, escapeScore: escapeScore,
-        baseScore: serverScoreBaseline, baseEscapeScore: serverEscapeBaseline
-      })
-    }).then(async function(r) {
-      const data = await r.json().catch(() => ({}));
-      if (r.status === 409 && data.error === 'score_changed') {
-        // Другое устройство/админ уже изменили рекорд. Принимаем серверное значение,
-        // а не отправляем устаревшие 5 млн обратно.
-        setBestExact(data.score, data.escapeScore);
-        serverScoreBaseline = Math.floor(bestDistance);
-        serverEscapeBaseline = Math.floor(bestEscapeDistance);
-        lastSubmittedTrain = serverScoreBaseline;
-        lastSubmittedEscape = serverEscapeBaseline;
-        return;
-      }
-      if (!r.ok) throw new Error(data.error || 'bad');
-      serverScoreBaseline = Number(data.score) || 0;
-      serverEscapeBaseline = Number(data.escapeScore) || 0;
-      lastSubmittedTrain = Math.max(lastSubmittedTrain, serverScoreBaseline);
-      lastSubmittedEscape = Math.max(lastSubmittedEscape, serverEscapeBaseline);
-    }).catch(function() { lastSubmittedTrain = prevTrain; lastSubmittedEscape = prevEscape; });
+      body: JSON.stringify({ initData: tg.initData, score: trainScore, escapeScore: escapeScore })
+    }).then(function(r) { if (!r.ok) throw new Error('bad'); }).catch(function() { lastSubmittedTrain = prevTrain; lastSubmittedEscape = prevEscape; });
   }
 
   let hareTypewriterTimer = null;
@@ -2247,6 +2224,7 @@ function dailyInfo() {
     else if (act === 'admin-frame-none') adminAction('frame_none');
     else if (act === 'admin-bp') adminAction('bp_grant');
     else if (act === 'admin-paint') adminAction('color:' + (document.getElementById('admPart')?.value || 'name_color') + ':' + (document.getElementById('admColor')?.value || 'none'));
+    else if (act === 'admin-frame-apply') { const frame = document.getElementById('admFrame')?.value || 'frame_hare'; adminAction(frame.startsWith('newframe:') ? frame : frame); }
     else if (act === 'admin-frame') adminAction('newframe:' + (document.getElementById('admFrame')?.value || 'neon'));
     // Banner actions must be handled here, before the generic shop fallback below.
     else if (act === 'admin-banner-save') { e.preventDefault(); e.stopImmediatePropagation(); savePlayerBanner(); }
@@ -2608,20 +2586,11 @@ function dailyInfo() {
     if (a && (!b || a.season > b.season)) save.bp = a;
     else if (a && b && a.season === b.season) save.bp = { season: a.season, xp: Math.max(a.xp, b.xp), free: [...new Set([...a.free, ...b.free])], prem: [...new Set([...a.prem, ...b.prem])], bpFrame: (a.bpFrame || b.bpFrame || '') };
   }
-  // Обычный игровой результат растёт только вверх. Серверная синхронизация
-  // использует setBestExact: админское уменьшение должно заменять старый кэш.
   function setBest(train, run) {
-    bestDistance = Math.max(bestDistance, Number(train) || 0);
-    bestEscapeDistance = Math.max(bestEscapeDistance, Number(run) || 0);
-    setBestExact(bestDistance, bestEscapeDistance);
-  }
-  function setBestExact(train, run) {
-    bestDistance = Math.max(0, Number(train) || 0);
-    bestEscapeDistance = Math.max(0, Number(run) || 0);
-    try { localStorage.setItem('sapsan_best_km', Math.floor(bestDistance)); } catch (e) {}
-    try { localStorage.setItem('sapsan_best_escape_m', Math.floor(bestEscapeDistance)); } catch (e) {}
-    const bestEl = document.getElementById('bestVal');
-    if (bestEl) bestEl.textContent = fmt(bestDistance) + ' км';
+    bestDistance = Math.max(bestDistance, train || 0); bestEscapeDistance = Math.max(bestEscapeDistance, run || 0);
+    localStorage.setItem('sapsan_best_km', Math.floor(bestDistance));
+    localStorage.setItem('sapsan_best_escape_m', Math.floor(bestEscapeDistance));
+    document.getElementById('bestVal').textContent = fmt(bestDistance) + ' км';
   }
   async function cloudSync() {
     if (!tg || !tg.initData || syncing) return;
@@ -2630,14 +2599,8 @@ function dailyInfo() {
       const r = await api('/api/load', {});
       if (!r.ok) return;
       const d = await r.json();
-      if (d.data && d.rev !== save.rev) mergeSave(d.data);
-      // Рекорды берём ТОЛЬКО из leaderboard на сервере. Поля best из старого
-      // save/localStorage никогда не могут перезаписать серверное значение.
-      setBestExact(d.best, d.bestEsc);
-      serverScoreBaseline = Math.floor(bestDistance);
-      serverEscapeBaseline = Math.floor(bestEscapeDistance);
-      lastSubmittedTrain = serverScoreBaseline;
-      lastSubmittedEscape = serverEscapeBaseline;
+      if (d.data && d.rev !== save.rev) { mergeSave(d.data); setBest(d.data.best, d.data.bestEsc); }
+      setBest(d.best, d.bestEsc);
       save.rev = d.rev;
       premiumSeason = d.passSeason || '';
       const add = d.paidCoins - (save.paidApplied || 0);

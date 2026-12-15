@@ -716,6 +716,7 @@ canvas { image-rendering: auto; }
     .ad-editor textarea{min-height:72px;resize:vertical}.ad-editor input[type=file]{width:100%;font-size:12px;color:#cbd5e1}
     .admin-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:14px 0}.admin-tab{padding:9px 5px;border:1px solid #475569;border-radius:9px;background:#1e293b;color:#cbd5e1;font:700 12px inherit;cursor:pointer}.admin-tab.active{background:linear-gradient(120deg,#7c3aed,#db2777);border-color:#e879f9;color:#fff;box-shadow:0 0 12px #a855f755}.admin-tab-panel{padding:10px 0 2px;border-top:1px solid #334155}.admin-target{padding:10px;border:1px solid #475569;border-radius:10px;background:#111827}.admin-target>b{color:#f8fafc}.admin-tab-panel button{margin-top:7px}
     .admin-panel{max-width:560px;margin:10px auto;padding:14px;border:1px solid rgba(168,85,247,.55);border-radius:15px;background:rgba(15,23,42,.96);text-align:left}.admin-panel label{display:block;color:#cbd5e1;font-size:12px;font-weight:800;margin:10px 0 5px}.admin-panel input,.admin-panel select{width:100%;padding:11px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#fff;font:inherit;font-size:14px;user-select:text;-webkit-user-select:text}.admin-player{display:block;width:100%;padding:10px;margin:5px 0;border:1px solid #334155;border-radius:8px;font-size:12px;color:#cbd5e1;background:#111827;text-align:left;cursor:pointer}.admin-player:active,.admin-player.selected{border-color:#c084fc;background:#312044}
+    .admin-color-tools{padding:8px 9px;border:1px solid #334155;border-radius:9px;background:rgba(2,6,23,.35);margin-top:7px}.admin-color-tools label{margin:7px 0 4px}.admin-color-tools button{margin-top:8px;padding:9px;font-size:13px}.admin-tab-panel hr{border:0;border-top:1px solid #334155;margin:10px 0}
     .ad-preview{width:100%;max-height:170px;object-fit:cover;border-radius:10px;margin-top:8px;display:none}
 
 
@@ -1448,9 +1449,9 @@ canvas { image-rendering: auto; }
       panel('player','<b>Игроки в таблице лидеров</b><div id="adminPlayersList">'+(adminPlayers.length ? adminPlayers.map(p=>'<button type="button" class="admin-player" data-act="admin-select-player:'+adEsc(p.id)+'">'+adEsc(p.name||'Игрок')+(p.username?' · @'+adEsc(p.username):'')+'<br>ID: '+adEsc(p.id)+'<br><small>Нажми, чтобы выбрать игрока</small></button>').join('') : '<p>Загрузка списка…</p>')+'</div>'+btn('admin-refresh','↻ Обновить список'))+
       panel('coins','<b>🪙 Выдача монет</b><label>Количество монет</label><input id="adminCoinAmount" type="number" min="1" max="100000000" value="1000">'+btn('admin-coins','🪙 Выдать монеты','main'))+
       panel('pass','<b>🎟️ Боевой пропуск</b><p style="font-size:12px;color:#94a3b8">Выдача платной ветки себе или выбранному игроку.</p>'+btn('admin-bp-self','⭐ Выдать себе платный боевой пропуск','rarity-super')+btn('admin-bp','🎟️ Выдать выбранному игроку','main'))+
-      panel('colors','<b>🌈 Цвет и оформление ника</b><p style="font-size:12px;color:#94a3b8">Сначала выбери игрока в верхнем блоке. Можно изменить ник, username или цвет рекорда.</p>'+btn('admin-rainbow','🌈 Радужный ник','rarity-rainbow')+btn('admin-gold-gradient','✨ Золотой градиент','rarity-super')+btn('admin-red-gradient','🔥 Красный градиент','rarity-legendary')+btn('admin-normal','Убрать оформление ника')+'<hr><b>🎨 Оформление отдельного элемента</b><label>Что изменить</label><select id="admPart"><option value="name_color">Ник</option><option value="username_color">Username</option><option value="score_color">Рекорд</option></select><label>Цвет</label><select id="admColor"><option value="none">Обычный</option><option value="rainbow">Радуга</option><option value="gold_gradient">Золото</option><option value="red_gradient">Красный</option></select>'+btn('admin-paint','🎨 Применить оформление','main'))+
+      panel('colors','<b>🎨 Оформление элемента</b><div class="admin-color-tools"><label>Что изменить</label><select id="admPart"><option value="name_color">Ник</option><option value="username_color">Username</option><option value="score_color">Рекорд</option></select><label>Цвет</label><select id="admColor"><option value="none">Обычный</option><option value="rainbow">🌈 Радуга</option><option value="gold_gradient">✨ Золото</option><option value="red_gradient">🔥 Красный</option><option value="blue">💧 Синий</option><option value="green">🍀 Зелёный</option><option value="purple">🔮 Фиолетовый</option><option value="pink">🌸 Розовый</option><option value="ice">❄️ Лёд</option><option value="fire">🔥 Огонь</option></select>'+btn('admin-paint','Применить цвет','main')+'</div>')+
       panel('frames','<b>🖼️ Выдача рамки аватара</b><p style="font-size:12px;color:#94a3b8">Рамка назначается выбранному игроку и отображается в таблице лидеров.</p>'+btn('admin-frame-hare','👾 NE ADMIN','rarity-rainbow')+btn('admin-frame-admin','👑 АДМИН','rarity-legendary')+btn('admin-frame-moderator','🛡️ МОДЕРАТОР','rarity-unusual')+btn('admin-frame-developer','⚙️ РАЗРАБОТЧИК','rarity-epic')+btn('admin-frame-vip','💎 VIP','rarity-legendary')+btn('admin-frame-lokh','🤡 ЛОХ')+btn('admin-frame-fire','🔥 ОГОНЬ','rarity-legendary')+btn('admin-frame-ice','❄️ ЛЁД','rarity-unusual')+btn('admin-frame-shadow','🌑 ТЕНЬ','rarity-epic')+'<hr><b>✨ Дополнительные рамки</b><select id="admFrame"><option value="neon">Неон</option><option value="brightgold">Яркое золото</option><option value="snow">Снег</option><option value="sakura">Сакура</option><option value="toxic">Токсик</option></select>'+btn('admin-frame','🖼️ Выдать выбранную рамку','main')+btn('admin-frame-none','Убрать рамку'))+
-      panel('banner','<b>🪧 Персональный баннер в таблице лидеров</b><p style="font-size:12px;color:#94a3b8">Загрузи JPG или PNG. Картинка появится фоном за ником и рекордами выбранного игрока с лёгкой прозрачностью.</p><label>Изображение JPG / PNG</label><input id="adminBannerFile" type="file" accept="image/jpeg,image/png"><label>Прозрачность баннера</label><input id="adminBannerOpacity" type="range" min="20" max="85" value="45" style="padding:0"><img id="adminBannerPreview" alt="Предпросмотр баннера" style="display:none;width:100%;max-height:120px;object-fit:cover;border-radius:9px;margin:8px 0;opacity:.7">'+btn('admin-banner-save','🪧 Установить баннер','main')+btn('admin-banner-remove','Убрать баннер'))+
+      panel('banner','<b>🪧 Баннер выбранного игрока</b><div class="admin-color-tools"><label>Изображение JPG / PNG</label><input id="adminBannerFile" type="file" accept="image/jpeg,image/png"><label>Прозрачность</label><input id="adminBannerOpacity" type="range" min="20" max="85" value="45" style="padding:0"><img id="adminBannerPreview" alt="Предпросмотр баннера" style="display:none;width:100%;max-height:90px;object-fit:cover;border-radius:8px;margin:6px 0;opacity:.7">'+btn('admin-banner-save','Установить баннер','main')+btn('admin-banner-remove','Удалить баннер')+'</div>')+
       panel('shield','<b>🛡️ Канал для проверки подписки на щит</b><p style="font-size:12px;color:#94a3b8;margin:6px 0">Отдельный канал второго бота. Настройка ADS_CHANNEL_ID не меняется.</p><label>ID канала (-100...) или публичный @username</label><input id="shieldChannelId" type="text" maxlength="128" placeholder="-1001234567890 или @mychannel" value="'+adEsc(shieldChannelId)+'"><small style="display:block;color:#94a3b8;margin:5px 0 8px">Бот SHIELD_BOT_TOKEN должен быть администратором канала.</small>'+btn('admin-shield-channel-save','💾 Сохранить канал','main'))+
       '</div>'+(message?'<p style="color:#86efac">'+adEsc(message)+'</p>':'')+btn('back','Назад','main'));
     if (!adminPlayersLoaded) loadAdminPlayers();
@@ -2164,6 +2165,7 @@ function dailyInfo() {
 
   screen.addEventListener('change', function(e) {
     if (e.target && e.target.id === 'adImageFile' && e.target.files && e.target.files[0]) loadAdImage(e.target.files[0]);
+    if (e.target && e.target.id === 'playerBannerFile' && e.target.files && e.target.files[0]) uploadPlayerBanner(e.target.files[0]);
   });
 
   screen.addEventListener('click', function(e) {
@@ -2173,6 +2175,7 @@ function dailyInfo() {
     if (act === 'pass') showPass(id);
     else if (act === 'donate') showDonate();
     else if (act === 'buy') buy(id);
+    else if (act === 'banner-pick') pickPlayerBanner();
     else if (act === 'pass-free' || act === 'pass-prem') { claimPass(act === 'pass-prem', Number(id)); showPass(act === 'pass-prem' ? 'prem' : 'free'); }
     else if (act === 'duel') openDuel();
     else if (act === 'start') startGame();
@@ -2523,7 +2526,28 @@ function dailyInfo() {
   // ===== Донат звёздами =====
   function showDonate() {
     mode = 'menu';
-    show('<h1>⭐ Донат</h1><p>🪙 ' + save.coins + '</p>' + btn('buy:c500', '500 монет · ⭐ 50') + btn('buy:c1200', '1200 монет · ⭐ 100') + btn('buy:c3500', '3500 монет · ⭐ 250') + btn('back', 'Назад', 'main'));
+    show('<h1>⭐ Донат</h1><p>🪙 ' + save.coins + '</p>' + btn('buy:c500', '500 монет · ⭐ 50') + btn('buy:c1200', '1200 монет · ⭐ 100') + btn('buy:c3500', '3500 монет · ⭐ 250') + '<div id="donateBannerBox" style="width:100%;max-width:320px;padding:12px;border:1px solid #7c3aed;border-radius:14px;background:linear-gradient(135deg,#1e1b4b,#312e81);text-align:left"><b>🖼️ Персональный баннер</b><p style="font-size:12px;color:#cbd5e1;margin:7px 0">Загрузи свою картинку в таблицу лидеров. Покупка за 200 ⭐ открывает возможность устанавливать и менять баннер без повторной оплаты.</p><div id="donateBannerAction"><button data-act="buy:banner_500" class="main">Купить · 200 ⭐</button></div></div>' + btn('back', 'Назад', 'main'));
+    if (tg && tg.initData) api('/api/banner/status', {}).then(r => r.ok ? r.json() : null).then(d => {
+      if (!d || !d.purchased || mode !== 'menu') return;
+      const action = document.getElementById('donateBannerAction');
+      if (action) action.innerHTML = '<p style="font-size:12px;color:#86efac;margin:6px 0">✓ Баннер разблокирован' + (d.hasBanner ? ' · можно заменить изображение' : '') + '</p><button data-act="banner-pick" class="main">' + (d.hasBanner ? 'Изменить баннер' : 'Выбрать изображение') + '</button><input id="playerBannerFile" type="file" accept="image/jpeg,image/png" style="display:none">';
+    }).catch(() => {});
+  }
+  function pickPlayerBanner() {
+    const input = document.getElementById('playerBannerFile');
+    if (input) input.click();
+  }
+  async function uploadPlayerBanner(file) {
+    try {
+      if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Выбери JPG, PNG или WebP');
+      if (file.size > 8 * 1024 * 1024) throw new Error('Файл должен быть меньше 8 МБ');
+      const imageData = await bannerImageData(file);
+      const r = await api('/api/banner/upload', { imageData });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Не удалось сохранить баннер');
+      haptic('success'); toast('Баннер установлен в таблице лидеров!');
+      showDonate();
+    } catch (e) { toast(e.message || 'Ошибка загрузки баннера'); }
   }
   const api = (path, body) => fetch(API_BASE + path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ initData: tg.initData }, body)) });
   function buy(item) {
@@ -2532,8 +2556,13 @@ function dailyInfo() {
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(d => tg.openInvoice(d.link, status => {
         if (status !== 'paid') return;
-        toast('Оплата прошла, начисляем…');
-        [1500, 5000, 12000].forEach(t => setTimeout(cloudSync, t));
+        if (item === 'banner_500') {
+          toast('Оплата прошла! Баннер разблокирован.');
+          setTimeout(showDonate, 1200);
+        } else {
+          toast('Оплата прошла, начисляем…');
+          [1500, 5000, 12000].forEach(t => setTimeout(cloudSync, t));
+        }
       }))
       .catch(() => toast('Не удалось создать счёт'));
   }

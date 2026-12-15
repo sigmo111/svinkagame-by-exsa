@@ -2078,20 +2078,43 @@ function dailyInfo() {
   loadSharedAd();
   const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   let lastSubmittedTrain = 0, lastSubmittedEscape = 0, topToken = 0;
+  // Базовые значения, подтверждённые сервером при последней загрузке.
+  // Они защищают от старого открытого устройства после ручного изменения рекорда.
+  let serverScoreBaseline = 0, serverEscapeBaseline = 0;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function submitScore() {
     const trainScore = Math.floor(bestDistance);
     const escapeScore = Math.floor(bestEscapeDistance);
-    if (!tg || !tg.initData || (trainScore <= lastSubmittedTrain && escapeScore <= lastSubmittedEscape)) return Promise.resolve();
+    if (!tg || !tg.initData || !synced || (trainScore <= lastSubmittedTrain && escapeScore <= lastSubmittedEscape)) return Promise.resolve();
     const prevTrain = lastSubmittedTrain, prevEscape = lastSubmittedEscape;
     lastSubmittedTrain = Math.max(lastSubmittedTrain, trainScore);
     lastSubmittedEscape = Math.max(lastSubmittedEscape, escapeScore);
     return fetch(API_BASE + '/api/score', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ initData: tg.initData, score: trainScore, escapeScore: escapeScore })
-    }).then(function(r) { if (!r.ok) throw new Error('bad'); }).catch(function() { lastSubmittedTrain = prevTrain; lastSubmittedEscape = prevEscape; });
+      body: JSON.stringify({
+        initData: tg.initData, score: trainScore, escapeScore: escapeScore,
+        baseScore: serverScoreBaseline, baseEscapeScore: serverEscapeBaseline
+      })
+    }).then(async function(r) {
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 409 && data.error === 'score_changed') {
+        // Другое устройство/админ уже изменили рекорд. Принимаем серверное значение,
+        // а не отправляем устаревшие 5 млн обратно.
+        setBestExact(data.score, data.escapeScore);
+        serverScoreBaseline = Math.floor(bestDistance);
+        serverEscapeBaseline = Math.floor(bestEscapeDistance);
+        lastSubmittedTrain = serverScoreBaseline;
+        lastSubmittedEscape = serverEscapeBaseline;
+        return;
+      }
+      if (!r.ok) throw new Error(data.error || 'bad');
+      serverScoreBaseline = Number(data.score) || 0;
+      serverEscapeBaseline = Number(data.escapeScore) || 0;
+      lastSubmittedTrain = Math.max(lastSubmittedTrain, serverScoreBaseline);
+      lastSubmittedEscape = Math.max(lastSubmittedEscape, serverEscapeBaseline);
+    }).catch(function() { lastSubmittedTrain = prevTrain; lastSubmittedEscape = prevEscape; });
   }
 
   let hareTypewriterTimer = null;
@@ -2585,11 +2608,20 @@ function dailyInfo() {
     if (a && (!b || a.season > b.season)) save.bp = a;
     else if (a && b && a.season === b.season) save.bp = { season: a.season, xp: Math.max(a.xp, b.xp), free: [...new Set([...a.free, ...b.free])], prem: [...new Set([...a.prem, ...b.prem])], bpFrame: (a.bpFrame || b.bpFrame || '') };
   }
+  // Обычный игровой результат растёт только вверх. Серверная синхронизация
+  // использует setBestExact: админское уменьшение должно заменять старый кэш.
   function setBest(train, run) {
-    bestDistance = Math.max(bestDistance, train || 0); bestEscapeDistance = Math.max(bestEscapeDistance, run || 0);
-    localStorage.setItem('sapsan_best_km', Math.floor(bestDistance));
-    localStorage.setItem('sapsan_best_escape_m', Math.floor(bestEscapeDistance));
-    document.getElementById('bestVal').textContent = fmt(bestDistance) + ' км';
+    bestDistance = Math.max(bestDistance, Number(train) || 0);
+    bestEscapeDistance = Math.max(bestEscapeDistance, Number(run) || 0);
+    setBestExact(bestDistance, bestEscapeDistance);
+  }
+  function setBestExact(train, run) {
+    bestDistance = Math.max(0, Number(train) || 0);
+    bestEscapeDistance = Math.max(0, Number(run) || 0);
+    try { localStorage.setItem('sapsan_best_km', Math.floor(bestDistance)); } catch (e) {}
+    try { localStorage.setItem('sapsan_best_escape_m', Math.floor(bestEscapeDistance)); } catch (e) {}
+    const bestEl = document.getElementById('bestVal');
+    if (bestEl) bestEl.textContent = fmt(bestDistance) + ' км';
   }
   async function cloudSync() {
     if (!tg || !tg.initData || syncing) return;
@@ -2598,8 +2630,14 @@ function dailyInfo() {
       const r = await api('/api/load', {});
       if (!r.ok) return;
       const d = await r.json();
-      if (d.data && d.rev !== save.rev) { mergeSave(d.data); setBest(d.data.best, d.data.bestEsc); }
-      setBest(d.best, d.bestEsc);
+      if (d.data && d.rev !== save.rev) mergeSave(d.data);
+      // Рекорды берём ТОЛЬКО из leaderboard на сервере. Поля best из старого
+      // save/localStorage никогда не могут перезаписать серверное значение.
+      setBestExact(d.best, d.bestEsc);
+      serverScoreBaseline = Math.floor(bestDistance);
+      serverEscapeBaseline = Math.floor(bestEscapeDistance);
+      lastSubmittedTrain = serverScoreBaseline;
+      lastSubmittedEscape = serverEscapeBaseline;
       save.rev = d.rev;
       premiumSeason = d.passSeason || '';
       const add = d.paidCoins - (save.paidApplied || 0);

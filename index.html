@@ -768,9 +768,6 @@ canvas { image-rendering: auto; }
     .theme-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:360px!important;text-align:left}
     .theme-dot{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:8px;vertical-align:middle;border:1px solid #ffffff88}
 
-    .obstacle-distance{position:absolute;top:48px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;white-space:nowrap;padding:7px 15px;border-radius:12px;color:#fff;font-size:clamp(12px,2.7vw,16px);font-weight:900;letter-spacing:.35px;text-shadow:0 2px 3px #000;background:rgba(8,12,22,.96);border:2px solid #f59e0b;box-shadow:0 3px 14px rgba(0,0,0,.65),0 0 10px rgba(245,158,11,.25)}
-    .obstacle-distance.danger{border-color:#ef4444;color:#fff;background:rgba(80,10,10,.97)}
-    .obstacle-distance.hidden{display:none}
 </style>
 </head>
 <body>
@@ -800,7 +797,6 @@ canvas { image-rendering: auto; }
 
   <div class="canvas-wrap">
     <div class="loc-banner" id="locBanner">Ур. 1 • Ночной мегаполис</div>
-    <div class="obstacle-distance hidden" id="obstacleDistance" aria-live="polite">ДО ПРЕПЯТСТВИЯ: —</div>
     <canvas id="world3d" aria-hidden="true"></canvas>
     <canvas id="gameCanvas"></canvas>
     <div class="duel-hud" id="duelHud"><div class="dh-row"><span class="dh-name">Ты</span><div class="dh-track"><div class="dh-fill me" id="dhMe"></div></div><b class="dh-val" id="dhMeV">0</b></div><div class="dh-row"><span class="dh-name" id="dhOppN">Соперник</span><div class="dh-track"><div class="dh-fill opp" id="dhOpp"></div></div><b class="dh-val" id="dhOppV">0</b></div><div class="dh-foot"><span id="dhState">⚔️ Дуэль</span><span id="dhTime">1:30</span></div></div>
@@ -3777,10 +3773,10 @@ function renderEscape() {
 
   // ===== Полноценная 3D-сцена (игровая логика и серверные API остаются прежними) =====
   let threeScene = null;
-  let threeReady = false, threeTrain = null, threeGround = null, threeRoad = null;
+  let threeReady = false, threeTrain = null, threeGround = null, threeRoad = null, threeTrack = null;
   let threePigs = [], threeObstacles = new Map(), threeBonuses = new Map();
   let threeFlyingModels = new Map(), threeRescueModels = new Map();
-  let threeBuildings = [], threeSleepers = [], threeParticles = [];
+  let threeBuildings = [], threeSleepers = [], threeParticles = [], threeStreetProps = [], threeTrafficCars = [];
   let threeBoss = null, threeCar = null, threeEscapePigGroup = null, threeEscapePigs = [];
   let threeLastSkin = '', threeLastTrainSkin = '', threeLastCarSkin = '', threeLastLocation = -1;
   const threeWorld = { width: 18, roofY: 2.0, cityShift: 0 };
@@ -3806,68 +3802,135 @@ function renderEscape() {
   function tMapY(py) { return 2.35 + ((H * 0.70 - py) / Math.max(1, H)) * 5.2; }
 
   function makePig3D(skinId) {
+    // Redesigned mascot based on the user's supplied jumping-pig model:
+    // rounded body, oversized head, broad snout, expressive eyes, tall ears,
+    // articulated four legs and a curled tail. Local +Z is the face direction.
     const g = new THREE.Group();
-    const palette = {
-      classic:'#f472b6', cyber:'#e879a9', crown:'#f472b6', astro:'#dbeafe', ninja:'#db2777', pirate:'#d977a8',
-      headphones:'#f9a8d4', cat:'#f9a8d4', pug:'#a87548', arctic:'#dbeafe', dj_frost:'#bfdbfe', samurai:'#be6677',
-      street:'#c084fc', prism:'#a78bfa', aurora:'#a7f3d0', cosmic_rainbow:'#818cf8'
+    const palettes = {
+      classic:['#f08fa8','#d97891','#b95d78'], cyber:['#d98d9f','#ff9bb5','#22d3ee'],
+      crown:['#f08fa8','#d97891','#facc15'], astro:['#dbeafe','#bfdbfe','#64748b'],
+      ninja:['#d5a0ad','#b56c7e','#1f2937'], pirate:['#d6a0a8','#bd7c88','#1f2937'],
+      headphones:['#e7a1b3','#cf7892','#7c3aed'], cat:['#f0b5c5','#d987a3','#f9a8d4'],
+      pug:['#b9855a','#8e5d3c','#4b3027'], arctic:['#e5f3ff','#b9d8f4','#60a5fa'],
+      dj_frost:['#c9e8ff','#9bcdf3','#38bdf8'], samurai:['#c77d88','#9d4c5c','#facc15'],
+      street:['#c084fc','#9b63d0','#7c3aed'], prism:['#d7b4ee','#b78bd8','#a78bfa'],
+      aurora:['#a7f3d0','#6ee7b7','#34d399'], cosmic_rainbow:['#b7a4ee','#8b79cf','#6366f1']
     };
-    const coat = tMat(palette[skinId] || '#f472b6', 0.62, 0.02);
-    const belly = tMat(skinId === 'pug' ? '#c99a62' : '#fbcfe8', 0.8, 0);
-    const snoutMat = tMat(skinId === 'pug' ? '#3f2a22' : '#ec4899', 0.65, 0);
-    const dark = tMat('#261827', 0.45, 0);
-    const white = tMat('#ffffff', 0.35, 0);
-    const hoof = tMat('#783f50', 0.85, 0);
-    const body = tSphere(g, .48, .34, .38, coat, -.06, .02, 0);
-    const head = tSphere(g, .34, .34, .33, coat, .30, .12, 0);
-    tSphere(g, .19, .14, .16, snoutMat, .59, .04, 0);
-    tSphere(g, .035, .045, .035, dark, .72, .07, -.075);
-    tSphere(g, .035, .045, .035, dark, .72, .07, .075);
-    // Visible side eye and small highlight.
-    tSphere(g, .075, .085, .035, white, .36, .25, .285);
-    tSphere(g, .035, .048, .022, dark, .39, .25, .314);
-    tSphere(g, .012, .015, .01, white, .40, .27, .33);
-    // Ears
-    const earGeo = new THREE.ConeGeometry(.13, .32, 8);
-    [-.19, .19].forEach((z, i) => {
-      const ear = new THREE.Mesh(earGeo, coat); ear.position.set(.17, .46, z); ear.rotation.z = i ? -.28 : .28; ear.rotation.x = z > 0 ? -.18 : .18; ear.castShadow = true; g.add(ear);
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(.065, .18, 8), belly); inner.position.set(.18, .47, z * 1.22); inner.rotation.z = i ? -.28 : .28; g.add(inner);
+    const pal = palettes[skinId] || palettes.classic;
+    const coat=tMat(pal[0],.72,.02), skinShade=tMat(pal[1],.78,.01), accent=tMat(pal[2],.42,.22);
+    const inner=tMat(skinId==='pug'?'#70483e':'#c96f83',.82,.01);
+    const snoutMat=tMat(skinId==='pug'?'#70483e':'#bd8179',.68,.02);
+    const nostrilMat=tMat('#542b2c',.9,0), white=tMat('#fffaf5',.24,.02);
+    const iris=tMat(skinId==='cyber'?'#22d3ee':'#355b7b',.24,.08), pupil=tMat('#101820',.15,.02);
+    const shine=tMat('#ffffff',.12,0,{emissive:'#ffffff',emissiveIntensity:.12});
+    const hoof=tMat(skinId==='pug'?'#4b3027':'#80564f',.88,0);
+    const dark=tMat('#28212a',.72,0);
+
+    // Body and belly.
+    tSphere(g,.48,.48,.66,coat,0,.02,0);
+    tSphere(g,.35,.29,.12,skinShade,0,-.08,.56);
+    // Neck/chest transition and oversized round head.
+    tSphere(g,.34,.34,.34,coat,0,.37,.38);
+    const head=new THREE.Group(); head.position.set(0,.61,.62); g.add(head);
+    tSphere(head,.59,.56,.52,coat,0,0,0);
+    // Soft cheeks.
+    tSphere(head,.205,.17,.12,skinShade,-.37,-.12,.36);
+    tSphere(head,.205,.17,.12,skinShade,.37,-.12,.36);
+
+    // Ears: tapered but rounded, with clearly visible inner surfaces.
+    [-1,1].forEach(side=>{
+      const ear=tSphere(head,.19,.39,.115,coat,side*.39,.48,-.015);
+      ear.rotation.z=side*-.24;
+      const earInner=tSphere(head,.125,.285,.035,inner,side*.405,.49,.082);
+      earInner.rotation.z=side*-.24;
+      // Small rounded ear tips avoid a sharp triangular silhouette.
+      tSphere(head,.13,.10,.10,coat,side*.42,.76,-.015);
     });
-    // Four animated legs
-    const legs = [];
-    for (let i = 0; i < 4; i++) {
-      const leg = new THREE.Group(); leg.position.set(i < 2 ? -.30 : .28, -.23, i % 2 ? .22 : -.22);
-      tCylinder(leg, .075, .09, .28, coat, 0, -.10, 0, 8);
-      tSphere(leg, .09, .055, .09, hoof, 0, -.24, 0);
-      g.add(leg); legs.push(leg);
+
+    // Big forward-facing eyes, layered for readability at game-camera distance.
+    [-1,1].forEach(side=>{
+      tSphere(head,.145,.17,.075,skinShade,side*.225,.12,.438);
+      tSphere(head,.119,.145,.068,white,side*.225,.13,.49);
+      tSphere(head,.083,.105,.052,iris,side*.225,.125,.544);
+      tSphere(head,.052,.075,.035,pupil,side*.225,.12,.584);
+      tSphere(head,.025,.03,.018,shine,side*.255,.17,.607);
+    });
+    // Broad oval snout and dark nostrils.
+    tSphere(head,.315,.205,.17,snoutMat,0,-.105,.535);
+    [-1,1].forEach(side=>{
+      const n=tSphere(head,.043,.073,.025,nostrilMat,side*.115,-.09,.685);
+      n.rotation.z=side*-.16;
+    });
+    // Curved smile below the snout.
+    const smileCurve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.235,-.235,.47),new THREE.Vector3(-.15,-.285,.515),
+      new THREE.Vector3(0,-.30,.53),new THREE.Vector3(.15,-.285,.515),new THREE.Vector3(.235,-.235,.47)
+    ]);
+    head.add(new THREE.Mesh(new THREE.TubeGeometry(smileCurve,20,.014,7,false),dark));
+
+    // Four short articulated legs with rounded hooves.
+    const legs=[];
+    [[-.29,.38],[.29,.38],[-.29,-.40],[.29,-.40]].forEach(([x,z])=>{
+      const leg=new THREE.Group(); leg.position.set(x,-.25,z); g.add(leg);
+      tCylinder(leg,.105,.12,.28,coat,0,-.12,0,16);
+      tSphere(leg,.125,.105,.15,hoof,0,-.275,.035);
+      legs.push(leg);
+    });
+    // Little arms, attached at the shoulders.
+    const arms=[];
+    [-1,1].forEach(side=>{
+      const arm=new THREE.Group(); arm.position.set(side*.34,.02,.22); g.add(arm);
+      const a=tSphere(arm,.255,.105,.12,coat,side*.16,-.02,.02); a.rotation.z=side*-.20;
+      tSphere(arm,.105,.095,.105,skinShade,side*.34,-.025,.04);
+      arms.push(arm);
+    });
+    // Curled tail is visible from the back/side camera angle.
+    const tailCurve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0,0,0),new THREE.Vector3(.03,.13,-.13),new THREE.Vector3(-.07,.27,-.20),
+      new THREE.Vector3(-.02,.38,-.08),new THREE.Vector3(.08,.32,.02)
+    ]);
+    const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,24,.045,8,false),skinShade);
+    tail.position.set(0,.08,-.59); g.add(tail);
+
+    // Each existing shop skin keeps its identity and gets an attached 3D accessory.
+    const gold=tMat('#facc15',.28,.55), black=tMat('#111827',.55,.12), cloth=tMat(pal[2],.72,.03);
+    if(skinId==='crown'){
+      tCylinder(head,.17,.21,.13,gold,0,.58,0,8);
+      for(let i=0;i<3;i++){const p=tBox(head,.075,.18,.075,gold,(i-1)*.12,.73,0);p.rotation.z=(i-1)*-.18;}
+    } else if(skinId==='cyber'||skinId==='headphones'){
+      tBox(head,.53,.075,.10,black,0,.40,.02);
+      [-1,1].forEach(side=>tSphere(head,.105,.15,.105,accent,side*.48,.02,.02));
+      if(skinId==='cyber') tBox(head,.24,.055,.025,tMat('#22d3ee',.25,.45),0,.41,.09);
+    } else if(skinId==='astro'||skinId==='arctic'||skinId==='dj_frost'){
+      const dome=new THREE.Mesh(new THREE.SphereGeometry(.68,24,16,0,Math.PI*2,0,Math.PI*.52),tMat(skinId==='astro'?'#e2e8f0':'#bae6fd',.3,.28,{transparent:true,opacity:.30,side:THREE.DoubleSide}));
+      dome.position.set(0,.03,.02);head.add(dome);
+      tBox(head,.48,.07,.045,accent,0,-.02,.52);
+    } else if(skinId==='ninja'||skinId==='samurai'){
+      tBox(head,.94,.13,.58,black,0,.39,-.02);
+      tBox(head,.60,.10,.08,cloth,0,-.04,.49);
+      if(skinId==='samurai'){
+        const horn=new THREE.Mesh(new THREE.ConeGeometry(.10,.31,8),gold);horn.position.set(0,.68,.02);head.add(horn);
+      }
+    } else if(skinId==='pirate'){
+      tBox(head,.72,.13,.55,black,0,.43,-.01);tBox(head,.34,.15,.30,dark,0,.56,-.01);
+      tSphere(head,.115,.115,.045,black,.23,.11,.52);
+    } else if(skinId==='street'){
+      tBox(head,.70,.14,.56,cloth,0,.42,-.01);tBox(head,.42,.055,.24,accent,.08,.32,.42);
+    } else if(skinId==='cat'){
+      [-1,1].forEach(side=>{const e=new THREE.Mesh(new THREE.ConeGeometry(.14,.31,10),coat);e.position.set(side*.34,.79,-.015);e.rotation.z=side*-.20;head.add(e);});
+    } else if(skinId==='pug'){
+      tSphere(head,.24,.16,.12,dark,0,.39,-.02);
+      tSphere(head,.11,.10,.08,skinShade,-.18,-.16,.50);tSphere(head,.11,.10,.08,skinShade,.18,-.16,.50);
+    } else if(skinId==='prism'||skinId==='aurora'||skinId==='cosmic_rainbow'){
+      // Distinct luminous forehead jewel and cheek markings for the special skins.
+      const jewel=new THREE.Mesh(new THREE.OctahedronGeometry(.13,1),accent);jewel.position.set(0,.38,.50);head.add(jewel);
+      [-1,1].forEach(side=>tSphere(head,.055,.035,.025,accent,side*.43,-.16,.45));
     }
-    // Curled tail
-    const tail = new THREE.Mesh(new THREE.TorusGeometry(.09, .025, 6, 12, Math.PI * 1.65), coat);
-    tail.position.set(-.53, .14, 0); tail.rotation.y = Math.PI / 2; g.add(tail);
-    // Skin accessories made from geometry (no external model dependency).
-    if (skinId === 'crown') {
-      const crown = tCylinder(g, .18, .20, .14, tMat('#facc15', .3, .55), .28, .53, 0, 8); crown.rotation.z = -.08;
-      for (let i = 0; i < 3; i++) { const p = tBox(g, .07, .18, .07, tMat('#fde047', .3, .4), .16 + i * .12, .68 + (i === 1 ? .04 : 0), 0); p.rotation.z = -.15; }
-    } else if (skinId === 'cyber' || skinId === 'headphones') {
-      tBox(g, .30, .09, .10, tMat('#111827', .25, .55), .35, .27, .30);
-      tSphere(g, .10, .12, .08, tMat(skinId === 'cyber' ? '#22d3ee' : '#7c3aed', .3, .5), .12, .14, .34);
-      if (skinId === 'headphones') { tSphere(g, .10, .16, .08, tMat('#334155', .4, .5), .05, .18, .34); tSphere(g, .10, .16, .08, tMat('#334155', .4, .5), .05, .18, -.34); }
-    } else if (skinId === 'astro' || skinId === 'arctic' || skinId === 'dj_frost') {
-      tSphere(g, .38, .39, .37, tMat(skinId === 'astro' ? '#e2e8f0' : '#bae6fd', .32, .35, { transparent:true, opacity:.30 }), .28, .18, 0);
-      tBox(g, .40, .08, .04, tMat('#38bdf8', .28, .4), .32, .15, .34);
-    } else if (skinId === 'ninja' || skinId === 'samurai') {
-      tBox(g, .62, .08, .42, tMat(skinId === 'ninja' ? '#111827' : '#991b1b', .6, .05), .20, .40, 0);
-      if (skinId === 'samurai') { const horn = new THREE.Mesh(new THREE.ConeGeometry(.09, .30, 6), tMat('#facc15', .35, .45)); horn.position.set(.22, .62, .02); horn.rotation.z = -.5; g.add(horn); }
-    } else if (skinId === 'pirate') {
-      tBox(g, .46, .10, .42, tMat('#1f2937', .8, .05), .26, .48, 0);
-      tBox(g, .24, .12, .22, tMat('#111827', .8, .05), .26, .57, 0);
-    } else if (skinId === 'street') {
-      tBox(g, .42, .10, .42, tMat('#7c3aed', .7, .05), .22, .48, 0);
-      tBox(g, .32, .045, .20, tMat('#a78bfa', .7, .05), .48, .43, .03);
-    } else if (skinId === 'cat') {
-      const catEar = new THREE.Mesh(new THREE.ConeGeometry(.12, .27, 8), coat); catEar.position.set(.14, .56, -.20); catEar.rotation.z = -.22; g.add(catEar);
-    }
-    g.userData.legs = legs; g.userData.skinId = skinId;
+
+    // Orientation: the mascot's face (+Z) points along the train (+X).
+    g.rotation.y=Math.PI/2;
+    g.userData.legs=legs; g.userData.arms=arms; g.userData.head=head; g.userData.tail=tail;
+    g.userData.skinId=skinId;
     return g;
   }
 
@@ -3909,18 +3972,72 @@ function renderEscape() {
 
   function buildCity3D() {
     threeBuildings.forEach(o => { threeScene.remove(o); clearGroup(o); }); threeBuildings = [];
+    threeStreetProps.forEach(o => { threeScene.remove(o); clearGroup(o); }); threeStreetProps = [];
     const loc = LOCATIONS[(Math.floor(distance / KM_PER_LEVEL)) % LOCATIONS.length];
-    for (let i = 0; i < 18; i++) {
+    const facade = [loc.city || '#1c1433','#334155','#475569','#7c3aed','#36536b','#805b48'];
+    for (let i = 0; i < 22; i++) {
       const group = new THREE.Group();
-      const w = 1.5 + (i % 4) * .55, h = 3.2 + ((i * 7) % 6) * .9, d = .8 + (i % 3) * .45;
-      const m = tMat(loc.city || '#1c1433', .92, .05);
-      tBox(group, w, h, d, m, 0, h / 2 - .25, 0);
-      const win = tMat(i % 3 ? '#fbbf24' : '#38bdf8', .35, .1, { emissive:i % 3 ? '#f59e0b' : '#0ea5e9', emissiveIntensity:.35 });
-      for (let yy = .55; yy < h - .3; yy += .72) for (let xx = -w / 2 + .28; xx < w / 2 - .1; xx += .45) {
-        tBox(group, .16, .24, .035, win, xx, yy, d / 2 + .025);
+      const style = i % 5;
+      const w = 1.25 + (i % 4) * .52, h = 3.0 + ((i * 7) % 7) * .72, d = .9 + (i % 3) * .48;
+      const m = tMat(facade[i % facade.length], .9, .04);
+      if (style === 0) {
+        // Tall apartment block with a stepped roof.
+        tBox(group,w,h,d,m,0,h/2-.25,0);
+        tBox(group,w*.72,.45,d*.9,tMat('#263449',.85,.08),0,h+.02,0);
+      } else if (style === 1) {
+        // Slanted-roof shopfront.
+        tBox(group,w,h*.62,d,m,0,h*.31-.25,0);
+        tBox(group,w*1.08,.22,d*1.1,tMat('#c084fc',.65,.08),0,h*.64-.25,0);
+        tBox(group,w*.75,.95,.055,tMat('#172033',.28,.25),0,.55,d/2+.03);
+      } else if (style === 2) {
+        // Narrow tower with a rooftop cap.
+        tBox(group,w*.72,h,d*.72,m,0,h/2-.25,0);
+        tBox(group,w*.9,.32,d*.9,tMat('#94a3b8',.6,.25),0,h+.02,0);
+      } else {
+        // Broad low-rise buildings.
+        tBox(group,w,h*.72,d,m,0,h*.36-.25,0);
+        tBox(group,w*.85,.35,d*.82,tMat('#64748b',.72,.1),0,h*.72-.08,0);
       }
-      group.position.set(-23 + i * 2.75, 0, -7.5 - (i % 3) * 2.2);
+      const win = tMat(i % 3 ? '#fbbf24' : '#93c5fd', .35, .1,
+        {emissive:i%3?'#f59e0b':'#60a5fa',emissiveIntensity:.24});
+      for(let yy=.55;yy<h-.45;yy+=.78) {
+        for(let xx=-w/2+.25;xx<w/2-.08;xx+=.42) {
+          tBox(group,.15,.22,.035,win,xx,yy,d/2+.035);
+        }
+      }
+      // Rooftop water tank / antenna / billboard for silhouette variety.
+      if(i%4===0) {
+        tCylinder(group,.22,.22,.55,tMat('#64748b',.7,.3),0,h+.36,0,10);
+        tBox(group,.8,.42,.08,tMat('#f97316',.65,.05),0,h+.82,d/2+.05);
+      } else if(i%4===1) {
+        tBox(group,.06,.85,.06,tMat('#cbd5e1',.5,.4),0,h+.35,0);
+      }
+      group.position.set(-25+i*2.35,0,-8.0-(i%4)*1.8);
       threeScene.add(group); threeBuildings.push(group);
+    }
+
+    // Independent roadside props: lamps, trees, signs and bus-stop shelters.
+    const poleMat=tMat('#334155',.55,.55), leafMats=['#15803d','#16a34a','#4d7c0f'].map(c=>tMat(c,.9,.02));
+    for(let i=0;i<12;i++) {
+      const prop=new THREE.Group(), kind=i%4, z= i%2 ? 5.2 : -5.0;
+      if(kind===0) {
+        tCylinder(prop,.045,.07,3.3,poleMat,0,1.35,0,8);
+        tBox(prop,.78,.11,.18,tMat('#fef08a',.25,.1,{emissive:'#facc15',emissiveIntensity:.6}),.30,2.95,0);
+      } else if(kind===1) {
+        tCylinder(prop,.12,.17,1.5,tMat('#854d0e',.9,.02),0,.75,0,8);
+        const crown=tSphere(prop,.78,.88,.72,leafMats[i%leafMats.length],0,1.95,0);
+      } else if(kind===2) {
+        tBox(prop,.12,2.3,.12,poleMat,0,1.15,0);
+        tBox(prop,1.1,.62,.12,tMat('#eab308',.65,.04),.25,2.1,0);
+        tBox(prop,.72,.10,.04,tMat('#172033',.8,.02),.25,2.1,.09);
+      } else {
+        tBox(prop,1.5,.12,.12,poleMat,0,1.8,0);
+        tBox(prop,.10,1.8,.10,poleMat,-.68,.9,0);
+        tBox(prop,.10,1.8,.10,poleMat,.68,.9,0);
+        tBox(prop,1.42,.85,.06,tMat('#60a5fa',.35,.08,{transparent:true,opacity:.38}),0,1.32,0);
+      }
+      prop.position.set(-24+i*4.25,0,z);
+      threeScene.add(prop); threeStreetProps.push(prop);
     }
   }
 
@@ -3928,11 +4045,13 @@ function renderEscape() {
     const groundMat = tMat('#202638', .98, .02);
     threeGround = tBox(threeScene, 90, .22, 38, groundMat, 0, -.52, -2);
     const railMat = tMat('#64748b', .35, .78), sleeperMat = tMat('#4b5563', .95, .04);
-    for (const z of [-1.18, 1.18]) tBox(threeScene, 40, .12, .13, railMat, 0, -.28, z);
+    threeTrack = new THREE.Group();
+    for (const z of [-1.18, 1.18]) tBox(threeTrack, 40, .12, .13, railMat, 0, -.28, z);
     for (let i = 0; i < 42; i++) {
-      const s = tBox(threeScene, .38, .12, 3.3, sleeperMat, -20 + i * .98, -.36, 0);
-      threeSleepers.push(s);
+      const sl = tBox(threeTrack, .38, .12, 3.3, sleeperMat, -20 + i * .98, -.36, 0);
+      threeSleepers.push(sl);
     }
+    threeScene.add(threeTrack);
     buildCity3D();
     // Street lamps add scale and depth to the original railway scene.
     for (let i = 0; i < 7; i++) {
@@ -3947,25 +4066,24 @@ function renderEscape() {
     const metal = tMat('#64748b', .45, .65), red = tMat('#dc2626', .55, .15), wood = tMat('#92400e', .88, .02), gold = tMat('#facc15', .35, .5), blue = tMat('#38bdf8', .25, .3, { emissive:'#0ea5e9', emissiveIntensity:.35 });
     if (isDuckType(type)) {
       const h = type === 'drone' || type === 'ufo' ? 1.15 : 1.28;
-      tBox(g, .16, h, .16, metal, -.62, h / 2, 0); tBox(g, .16, h, .16, metal, .62, h / 2, 0);
-      tBox(g, 1.45, .24, .42, type === 'laser' || type === 'ufo' ? blue : (type === 'wires' ? red : gold), 0, h, 0);
+      // The obstacle spans the train's full width (Z), so pigs cannot visibly slip past its side.
+      tBox(g, .16, h, .16, metal, 0, h / 2, -1.18); tBox(g, .16, h, .16, metal, 0, h / 2, 1.18);
+      tBox(g, .28, .24, 2.75, type === 'laser' || type === 'ufo' ? blue : (type === 'wires' ? red : gold), 0, h, 0);
       if (type === 'drone' || type === 'ufo') {
         tSphere(g, .36, .17, .32, type === 'ufo' ? blue : metal, 0, h + .28, 0);
         for (const z of [-.52,.52]) tBox(g, .48, .035, .08, metal, 0, h + .42, z);
       }
       if (type === 'wires') for (const x of [-.38,0,.38]) tSphere(g,.06,.06,.06,gold,x,h+.13,0);
     } else if (type === 'puddle') {
-      const wet = tMat('#59616b', .32, .22, { emissive:'#202833', emissiveIntensity:.08 });
-      const rim = tMat('#b8a477', .72, .04);
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(.65, 24), wet); disc.rotation.x = -Math.PI / 2; disc.position.y = .035; g.add(disc);
-      const edge = new THREE.Mesh(new THREE.TorusGeometry(.57,.035,6,24),rim); edge.rotation.x=Math.PI/2; edge.position.y=.045; g.add(edge);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(.65, 24), blue); disc.rotation.x = -Math.PI / 2; disc.position.y = .035; g.add(disc);
+      tBox(g, .65, .025, .04, tMat('#e0f2fe', .2, .2), 0, .06, 0);
     } else if (type === 'spikes' || type === 'saw') {
-      for (let i = 0; i < 5; i++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(.17,.55,6), metal); cone.position.set(-.48+i*.24,.27,0); cone.castShadow=true; g.add(cone); }
-      if (type === 'saw') { const disk = new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.12,18), metal); disk.rotation.x=Math.PI/2; disk.position.y=.36; g.add(disk); }
+      for (let i = 0; i < 7; i++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(.17,.55,6), metal); cone.position.set(0,.27,-1.15+i*.383); cone.castShadow=true; g.add(cone); }
+      if (type === 'saw') { const disk = new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.12,18), metal); disk.rotation.z=Math.PI/2; disk.position.set(.10,.36,0); g.add(disk); }
     } else if (type === 'hurdle' || type === 'sign') {
-      tBox(g, 1.25, .20, .16, red, 0, .68, 0);
-      tBox(g, .12, .70, .12, metal, -.48, .34, 0); tBox(g, .12, .70, .12, metal, .48, .34, 0);
-      tBox(g, .24, .14, .05, gold, -.30, .68, .10); tBox(g, .24, .14, .05, gold, .30, .68, .10);
+      tBox(g, .20, .20, 2.72, red, 0, .68, 0);
+      tBox(g, .12, .70, .12, metal, 0, .34, -1.22); tBox(g, .12, .70, .12, metal, 0, .34, 1.22);
+      tBox(g, .05, .14, .34, gold, .13, .68, -.78); tBox(g, .05, .14, .34, gold, .13, .68, .78);
     } else if (type === 'fire') {
       tCylinder(g,.30,.34,.26,wood,0,.13,0,10);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(.38,.95,7), tMat('#f97316',.35,.05,{emissive:'#ea580c',emissiveIntensity:.8})); flame.position.y=.70; g.add(flame);
@@ -4020,20 +4138,32 @@ function renderEscape() {
       threeScene = new THREE.Scene();
       threeCamera = new THREE.PerspectiveCamera(47, Math.max(1,W)/Math.max(1,H), .1, 120);
       const initialHFov=42*Math.PI/180; threeCamera.fov=(2*Math.atan(Math.tan(initialHFov/2)/threeCamera.aspect))*180/Math.PI; threeCamera.updateProjectionMatrix();
-      threeCamera.position.set(0, 7.5, 20.5); threeCamera.lookAt(0, 1.65, 0);
+      threeCamera.position.set(-8.2, 8.0, 18.5); threeCamera.lookAt(0, 1.75, 0);
       threeScene.add(new THREE.HemisphereLight('#dbeafe','#1e293b',2.0));
       const sun = new THREE.DirectionalLight('#fff1d6',2.3); sun.position.set(-5,12,10); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); threeScene.add(sun);
-      const rim = new THREE.DirectionalLight('#fff1d6',.45); rim.position.set(8,5,-8); threeScene.add(rim);
+      const rim = new THREE.DirectionalLight('#38bdf8',.8); rim.position.set(8,5,-8); threeScene.add(rim);
       buildWorld3D(); buildTrain3D();
       threePigs = pigs.map(() => { const p=makePig3D(SKINS[skinIdx].id); threeScene.add(p); return p; });
       threeEscapePigGroup = new THREE.Group(); threeScene.add(threeEscapePigGroup);
       threeEscapePigs = pigs.map(() => { const p=makePig3D(SKINS[skinIdx].id); p.scale.setScalar(.78); threeEscapePigGroup.add(p); return p; });
       threeRoad = new THREE.Group();
-      tBox(threeRoad, 38, .12, 6.2, tMat('#1f2937',.96,.02), 0, -.30, 0);
-      tBox(threeRoad, 38, .035, .12, tMat('#facc15',.65,.05), 0, -.225, 2.75);
-      tBox(threeRoad, 38, .035, .12, tMat('#facc15',.65,.05), 0, -.225, -2.75);
-      for(let x=-18;x<19;x+=2.2) tBox(threeRoad,.95,.025,.10,tMat('#e5e7eb',.8,.02),x,-.215,0);
-      threeScene.add(threeRoad); threeRoad.visible=false;
+      // A parallel city road sits below the train roof in the foreground.
+      tBox(threeRoad, 48, .16, 5.8, tMat('#20242c',.98,.01), 0, -.42, 6.0);
+      tBox(threeRoad, 48, .035, .12, tMat('#facc15',.65,.05), 0, -.315, 3.25);
+      tBox(threeRoad, 48, .035, .12, tMat('#facc15',.65,.05), 0, -.315, 8.75);
+      for(let x=-23;x<24;x+=2.8) tBox(threeRoad,1.35,.025,.10,tMat('#f8fafc',.8,.02),x,-.315,6.0);
+      // Traffic cars are separate from the train and move along the street.
+      for(let i=0;i<5;i++){
+        const car=new THREE.Group(), body=tMat(['#ef4444','#2563eb','#f59e0b','#e5e7eb','#16a34a'][i],.42,.28);
+        tBox(car,1.65,.48,.78,body,0,.18,0);
+        tBox(car,.82,.34,.68,tMat('#1e293b',.25,.35),-.05,.56,0);
+        for(const x of [-.52,.52]) for(const z of [-.43,.43]) {
+          const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.12,10),tMat('#111827',.9,.05));
+          wheel.rotation.x=Math.PI/2; wheel.position.set(x,.02,z); car.add(wheel);
+        }
+        car.position.set(-18+i*9,-.22,5.7+(i%2)*1.35); threeScene.add(car); threeTrafficCars.push(car);
+      }
+      threeScene.add(threeRoad); threeRoad.visible=true;
       threeCar = new THREE.Group();
       const carBody=tMat('#991b1b',.4,.35), carRoof=tMat('#dc2626',.4,.35), carGlass=tMat('#bae6fd',.2,.4,{transparent:true,opacity:.8});
       tBox(threeCar,2.4,.75,1.25,carBody,0,.58,0); tBox(threeCar,1.2,.62,1.05,carRoof,.1,1.18,0); tBox(threeCar,1.05,.42,.04,carGlass,.12,1.22,.55);
@@ -4094,9 +4224,11 @@ function renderEscape() {
     const locIndex=(level-1)%LOCATIONS.length; if(threeLastLocation!==locIndex){buildCity3D();threeLastLocation=locIndex;}
     if (save.trainSkin !== threeLastTrainSkin) buildTrain3D();
     syncPigModels3D();
-    const shift = (cityOffset * .018) % 55;
-    threeBuildings.forEach((b,i) => { let x = -23 + i*2.75 - shift; while(x < -27) x += 49.5; while(x > 23) x -= 49.5; b.position.x=x; });
-    threeSleepers.forEach((s,i) => { let x=-20+i*.98-(railOffset*.035); while(x < -21) x += 41.16; s.position.x=x; });
+    const shift = (cityOffset * .006) % 52;
+    threeBuildings.forEach((b,i) => { let x = -25 + i*2.35 - shift; while(x < -28) x += 51.7; while(x > 25) x -= 51.7; b.position.x=x; });
+    threeStreetProps.forEach((p,i) => { let x=-24+i*4.25-(cityOffset*.003); while(x < -27) x += 51; while(x > 26) x -= 51; p.position.x=x; });
+    threeSleepers.forEach((sl,i) => { let x=-20+i*.98-(railOffset*.035); while(x < -21) x += 41.16; sl.position.x=x; });
+    threeTrafficCars.forEach((car,i) => { let x=-18+i*9-(cityOffset*.012); while(x < -25) x += 45; while(x > 25) x -= 45; car.position.x=x; });
     if (mode === 'escape') {
       if (threeTrain) threeTrain.visible=false;
       if (threeRoad) threeRoad.visible=true;
@@ -4118,6 +4250,17 @@ function renderEscape() {
     }
     if (threeTrain) threeTrain.visible=true;
     if (threeRoad) threeRoad.visible=false;
+    // The existing 2.2s turn state now drives a real 3D train turn and track bend.
+    const turnT = turning > 0 ? Math.max(0, Math.min(1, turning / 2.2)) : 0;
+    const turnEase = Math.sin((1 - turnT) * Math.PI);
+    const turnYaw = turnEase * 0.30;
+    if (threeTrain) {
+      threeTrain.rotation.y = turnYaw;
+      threeTrain.rotation.z = -turnEase * 0.035;
+      threeTrain.position.z = turnEase * 0.34;
+    }
+    if (threeTrack) { threeTrack.rotation.y = 0; threeTrack.position.z = 0; }
+    if (threeGround) threeGround.rotation.y = 0;
     threeCar.visible=false; threeEscapePigs.forEach(p=>p.visible=false);
     const alive = new Set(pigs.map(p=>p.slot));
     pigs.forEach((pig,i) => {
@@ -4128,9 +4271,13 @@ function renderEscape() {
       model.position.set(tMapX(px), 2.34 + jump + (isDucking ? -.12 : 0), (i%2 ? .12 : -.12));
       model.scale.set(.84, isDucking?.54:.84, .84);
       model.rotation.z=Math.sin(pig.wobble)*.035;
-      const legs=model.userData.legs||[]; legs.forEach((leg,j)=>{leg.rotation.z=Math.sin(pig.wobble+(j%2)*Math.PI)*.38;});
+      const legs=model.userData.legs||[]; legs.forEach((leg,j)=>{leg.rotation.z=Math.sin(pig.wobble+(j%2)*Math.PI)*.16; leg.rotation.x=Math.sin(pig.wobble+(j<2?0:Math.PI))*.09;});
+      const arms=model.userData.arms||[]; arms.forEach((arm,j)=>{arm.rotation.z=Math.sin(pig.wobble+(j%2)*Math.PI)*.08;});
+      if(model.userData.tail) model.userData.tail.rotation.x=Math.sin(pig.wobble*1.7)*.18;
     });
     syncObjects3D(obstacles, threeObstacles, ob=>makeObstacle3D(ob.type), 2.02);
+    // Keep obstacle collision visuals aligned to the roof plane and full train width.
+    threeObstacles.forEach((mesh, ob) => { mesh.position.y = 2.02; mesh.position.z = 0; });
     syncObjects3D(bonuses, threeBonuses, b=>makeBonus3D(b.type), 2.85);
     syncAirModels3D(flyingPigs,threeFlyingModels,false);
     syncAirModels3D(rescues,threeRescueModels,true);
@@ -4145,27 +4292,13 @@ function renderEscape() {
     }
     particles.slice(0,threeParticles.length).forEach((p,i)=>{const m=threeParticles[i];m.position.set(tMapX(p.x),Math.max(.15,2.0+(H*.76-p.y)/H*2.2),.55);m.visible=p.life>0;});
     threeCamera.position.x=(shakeTime>0||boostTimer>0)?(Math.random()-.5)*.10:0;
-    threeCamera.lookAt(0,1.65,0);
-  }
-
-  function updateObstacleDistanceHUD() {
-    const el = document.getElementById('obstacleDistance'); if (!el) return;
-    if (mode !== 'play' && mode !== 'boss' && mode !== 'escape') { el.classList.add('hidden'); return; }
-    el.classList.remove('hidden');
-    let dx=Infinity, speed=0, metres=0;
-    if (mode === 'escape') {
-      const next=escapeRun.obstacles.filter(o=>o.x>0).sort((a,b)=>a.x-b.x)[0];
-      if(next){dx=Math.max(0,next.x-W*.22);speed=Math.max(1,escapeRun.speed);metres=Math.round(dx*.10);}
-    } else {
-      const next=obstacles.filter(o=>o.x>pigX({slot:9})).sort((a,b)=>a.x-b.x)[0];
-      if(next){dx=Math.max(0,next.x-pigX({slot:9}));speed=Math.max(1,obsV||currentSpeed*1.95*W/400);metres=Math.round(dx*Math.max(.35,currentSpeed/speed));}
-    }
-    if(!Number.isFinite(dx)||!speed){el.textContent='ПРЕПЯТСТВИЕ: НЕТ';el.classList.remove('danger');return;}
-    el.textContent='ДО ПРЕПЯТСТВИЯ: '+Math.max(0,metres)+' м';el.classList.toggle('danger',metres<=20);
+    // Camera follows from behind and slightly to the side, making the pig backs readable.
+    threeCamera.position.y = 8.0 + (turning > 0 ? .18 : 0);
+    threeCamera.position.x = -8.2 + (shakeTime>0 ? (Math.random()-.5)*.10 : 0);
+    threeCamera.lookAt(0,1.75,0);
   }
 
   function renderOverlay3D() {
-    updateObstacleDistanceHUD();
     ctx.setTransform(perf.scale,0,0,perf.scale,0,0);
     ctx.clearRect(0,0,W,H);
     if (mode === 'escape') {
@@ -4173,6 +4306,25 @@ function renderEscape() {
       ctx.fillText('Пробег: '+fmt(escapeRun.distance)+' м',12,24);
       ctx.fillText('🐷 '+pigs.filter(p=>p.alive).length+'/10',12,44);
       ctx.textAlign='right'; ctx.fillStyle='#facc15'; ctx.fillText('ПРЫГАЙ / ПРИГИБАЙСЯ!',W-12,24); ctx.restore(); return;
+    }
+    // Upcoming obstacle countdown in metres (estimated from the game's world scale).
+    const playerX = pigX({slot:9});
+    const upcoming = obstacles.filter(o => o.x > playerX + 4).sort((a,b) => a.x-b.x)[0];
+    if (upcoming) {
+      const distancePx = Math.max(0, upcoming.x - playerX);
+      const metres = Math.max(1, Math.round(distancePx * 0.10));
+      const label = 'СКОРО ПРЕПЯТСТВИЕ  •  ' + metres + ' м';
+      ctx.save();
+      ctx.font = '900 15px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width + 30;
+      const bx = (W - tw) / 2, by = 12;
+      ctx.fillStyle = 'rgba(8,15,28,.92)';
+      ctx.beginPath(); ctx.roundRect(bx,by,tw,34,12); ctx.fill();
+      ctx.strokeStyle = metres <= 20 ? '#ef4444' : '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText(label,W/2,by+17);
+      ctx.restore();
     }
     drawExtras(H*.70);
     floaters.forEach(f=>{ctx.globalAlpha=Math.min(1,f.life*1.5);ctx.fillStyle='#fff';ctx.strokeStyle='#0f172a';ctx.lineWidth=3;ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.strokeText(f.text,f.x,f.y);ctx.fillText(f.text,f.x,f.y);});
@@ -4186,16 +4338,26 @@ function renderEscape() {
     if(slowmoTimer>0){ctx.strokeStyle='rgba(192,132,252,.6)';ctx.lineWidth=8;ctx.strokeRect(4,4,W-8,H-8);}
   }
 
+  let threeFrameErrorAt = 0;
   function render3D() {
-    updateThree3D();
+    // On the game-over screen keep the last 3D world alive instead of rebuilding
+    // gameplay objects after the run has ended. The HTML result panel stays above it.
+    if (mode !== 'over-screen') updateThree3D();
     threeRenderer.render(threeScene,threeCamera);
     renderOverlay3D();
   }
 
   function render() {
-    if (threeReady) {
-      try { render3D(); return; }
-      catch (err) { console.warn('3D frame failed; falling back to 2D.',err); threeReady=false; document.querySelector('.canvas-wrap').classList.remove('three-active'); }
+    if (threeReady && threeRenderer && threeScene && threeCamera) {
+      try { render3D(); threeFrameErrorAt = 0; return; }
+      catch (err) {
+        // A transient frame error must never permanently switch the whole game to 2D.
+        // Keep the 3D canvas active and retry on the next animation frame.
+        const now = performance.now();
+        if (now - threeFrameErrorAt > 2500) { console.warn('3D frame skipped; keeping 3D renderer active.',err); threeFrameErrorAt = now; }
+        try { threeRenderer.render(threeScene,threeCamera); } catch (_) {}
+        return;
+      }
     }
     render2D();
   }

@@ -440,6 +440,7 @@ body {
 .btn-boost { background: linear-gradient(110deg, #fbbf24, #ea580c); }
 .btn-share { background: linear-gradient(110deg, #3b82f6, #1d4ed8); }
 .btn-restart { background: linear-gradient(110deg, #334155, #172033); }
+    .btn-restart:disabled { opacity:.38; filter:grayscale(.8); cursor:not-allowed; box-shadow:none; }
 .btn-boost:active, .btn-share:active, .btn-restart:active { transform: translateY(1px) scale(.98); filter: brightness(1.12); }
 .screen {
   gap: 12px;
@@ -602,6 +603,7 @@ body {
 .btn-boost { background:linear-gradient(100deg,#fbbf24,#f97316 58%,#db2777); }
 .btn-share { background:linear-gradient(100deg,#38bdf8,#2563eb 60%,#4f46e5); }
 .btn-restart { background:linear-gradient(100deg,#475569,#273449); border-color:#94a3b8; }
+.btn-restart:disabled { opacity:.38; filter:grayscale(.8); cursor:not-allowed; box-shadow:none; }
 .btn-boost:active,.btn-share:active,.btn-restart:active { transform:translateY(2px); filter:brightness(1.15); }
 @media (max-width:620px) {
   .stamina-panel { padding:7px 12px 8px; }
@@ -958,7 +960,7 @@ canvas { image-rendering: auto; }
     if (threeRenderer) {
       threeRenderer.setSize(Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)), false);
       threeCamera.aspect = Math.max(1, rect.width) / Math.max(1, rect.height);
-      const targetHorizontalFov = 42 * Math.PI / 180;
+      const targetHorizontalFov = 52 * Math.PI / 180;
       threeCamera.fov = (2 * Math.atan(Math.tan(targetHorizontalFov / 2) / threeCamera.aspect)) * 180 / Math.PI;
       threeCamera.updateProjectionMatrix();
     }
@@ -1202,6 +1204,12 @@ canvas { image-rendering: auto; }
   const ESCAPE_OBS = ['crate', 'hurdle', 'puddle', 'gate', 'spikes', 'barrel'];
 
   function initPigs() {
+    // Safety guard: never reset the active train/tram run from an accidental
+    // or delayed call. A fresh run is allowed only from menu/game-over/duel setup.
+    if (started && (mode === 'play' || mode === 'boss' || mode === 'escape')) {
+      console.warn('[Sapsan] Blocked unexpected initPigs() during active run', { mode: mode, distance: distance });
+      return false;
+    }
     pigs = [];
     for (let i = 0; i < 10; i++) {
       pigs.push({
@@ -1411,7 +1419,12 @@ canvas { image-rendering: auto; }
     }
   });
 
-  restartBtn.addEventListener('click', function() { if (duel.active) return; if (mode === 'escape') startEscape(); else startGame(); haptic('medium'); });
+  restartBtn.disabled = false;
+  restartBtn.addEventListener('click', function() {
+    if (duel.active || mode !== 'over-screen') return;
+    if (backTo === 'escape-over') startEscape(); else startGame();
+    haptic('medium');
+  });
 
   const screen = document.getElementById('screen');
   function show(html) { if (!show._keep) cancelSpin(); try { checkAchievements(); } catch (e) {} screen.classList.remove('theme-gold'); screen.innerHTML = html; screen.scrollTop = 0; screen.classList.add('show'); setDuck(false); setGrip(false); }
@@ -1432,7 +1445,7 @@ canvas { image-rendering: auto; }
     const limited = rarity === 'LIMITED';
     return '<span class="'+(limited?'limited-text':'')+'" style="display:inline-block;color:'+s.color+';background:'+s.bg+';border:1px solid '+s.border+';border-radius:7px;padding:2px 7px;font-weight:900;text-shadow:0 0 9px '+s.color+'">'+rarity+'</span>';
   }
-  function startGame() { initPigs(); track('runs'); if (save.adShieldReady) { shieldTimer = 10; save.adShieldReady = false; persist(); } started = true; mode = 'play'; gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; screen.classList.remove('show'); }
+  function startGame() { if (mode !== 'menu' && mode !== 'over-screen') return; initPigs(); track('runs'); if (save.adShieldReady) { shieldTimer = 10; save.adShieldReady = false; persist(); } started = true; mode = 'play'; gripBtn.style.display = ''; boostBtn.style.display = ''; boostBtn.textContent = '⚡ ГИПЕРРАЗГОН'; screen.classList.remove('show'); }
   let backTo = 'menu', resumeMode = 'play';
   function adRewardPanel() {
     if (save.adShieldReady) {
@@ -1628,6 +1641,7 @@ canvas { image-rendering: auto; }
     refreshOnlineCount();
   }
   function startEscape() {
+    if (mode !== 'menu' && mode !== 'over-screen') return;
     initPigs(); track('runs');
     mode = 'escape'; started = true;
     escapeRun = { distance: 0, speed: 330, spawn: 1.0, obstacles: [], hit: 0, carPulse: 0, coinsPaid: 0, boostTimer: 0, boostCooldown: 0 };
@@ -2806,29 +2820,34 @@ function dailyInfo() {
       // У каждой свинки свой хитбокс: препятствие задевает только тех, над кем проехало,
       // пока игрок не успел пригнуться/прыгнуть. Каждая свинка получает удар не больше одного раза.
       if (shieldTimer <= 0) {
-        const reach = OBS_HALF[obs.type] + 15 * pigScale();
+        // Swept hitbox: test the full obstacle movement between frames, not only
+        // its final position. This catches an obstacle crossing a pig in one frame.
+        const reach = Math.max(OBS_HALF[obs.type] || 26, 18) + 18 * pigScale();
         pigs.forEach(function(p) {
           if (!p.alive || obs.hit[p.slot]) return;
           const px = pigX(p);
-          // Проверяем пересечение за весь кадр, а не только положение препятствия
-          // после перемещения. Это особенно важно в слоу-мо и на высокой скорости.
-          if (px < Math.min(obs.x, prevX) - reach || px > Math.max(obs.x, prevX) + reach) return;
+          const sweptMin = Math.min(obs.x, prevX);
+          const sweptMax = Math.max(obs.x, prevX);
+          if (sweptMin > px + reach || sweptMax < px - reach) return;
+
           const span = prevX - obs.x;
-          const crossing = span > 0 ? Math.max(0, Math.min(1, (prevX - px) / span)) : 1;
-          // Если свинка не прыгала, остаток прыжка строго равен нулю.
-          // Иначе формула ошибочно считала её «ещё в прыжке» почти весь кадр,
-          // из-за чего пригибание никогда не засчитывалось.
+          // Resolve at the obstacle's center crossing. The swept interval still
+          // catches a complete pass-through when one frame skips over the player.
+          if (!(span > 0 && prevX >= px && obs.x <= px)) return;
+          const crossing = Math.max(0, Math.min(1, (prevX - px) / span));
           const jumpRemainingAtCrossing = jumpTimer > 0
             ? Math.min(jumpDur, jumpTimer + effDt * (1 - crossing))
             : 0;
           const liftAtCrossing = jumpRemainingAtCrossing > 0
-            ? Math.min(1, Math.sin(Math.PI * jumpRemainingAtCrossing / jumpDur) * 2.5) * JUMP_MAX : 0;
-          // Низкую балку можно пройти только пригнувшись на земле.
-          // Если прыжок ещё активен в момент пересечения — пригибание не засчитывается.
+            ? Math.min(1, Math.sin(Math.PI * jumpRemainingAtCrossing / jumpDur) * 2.5) * JUMP_MAX
+            : 0;
           const duckingAtCrossing = duckHeld && !tired && jumpRemainingAtCrossing <= 0;
-          const avoided = isJumpType(obs.type) ? liftAtCrossing >= JUMP_CLEAR : (isDuckType(obs.type) && duckingAtCrossing);
-          if (avoided) return;
+          const avoided = isJumpType(obs.type)
+            ? liftAtCrossing >= JUMP_CLEAR
+            : (isDuckType(obs.type) && duckingAtCrossing);
+
           obs.hit[p.slot] = true;
+          if (avoided) return;
           if (mode === 'boss') hurt(p, 35); else ejectPig(p, 'ГОЛДА!');
         });
       }
@@ -3802,135 +3821,110 @@ function renderEscape() {
   function tMapY(py) { return 2.35 + ((H * 0.70 - py) / Math.max(1, H)) * 5.2; }
 
   function makePig3D(skinId) {
-    // Redesigned mascot based on the user's supplied jumping-pig model:
-    // rounded body, oversized head, broad snout, expressive eyes, tall ears,
-    // articulated four legs and a curled tail. Local +Z is the face direction.
+    // New mascot model: upright, big-headed, soft toy-like pig based on the supplied reference.
+    // The face is built toward +Z, then rotated to face forward along the train (+X).
     const g = new THREE.Group();
-    const palettes = {
-      classic:['#f08fa8','#d97891','#b95d78'], cyber:['#d98d9f','#ff9bb5','#22d3ee'],
-      crown:['#f08fa8','#d97891','#facc15'], astro:['#dbeafe','#bfdbfe','#64748b'],
-      ninja:['#d5a0ad','#b56c7e','#1f2937'], pirate:['#d6a0a8','#bd7c88','#1f2937'],
-      headphones:['#e7a1b3','#cf7892','#7c3aed'], cat:['#f0b5c5','#d987a3','#f9a8d4'],
-      pug:['#b9855a','#8e5d3c','#4b3027'], arctic:['#e5f3ff','#b9d8f4','#60a5fa'],
-      dj_frost:['#c9e8ff','#9bcdf3','#38bdf8'], samurai:['#c77d88','#9d4c5c','#facc15'],
-      street:['#c084fc','#9b63d0','#7c3aed'], prism:['#d7b4ee','#b78bd8','#a78bfa'],
-      aurora:['#a7f3d0','#6ee7b7','#34d399'], cosmic_rainbow:['#b7a4ee','#8b79cf','#6366f1']
+    const palette = {
+      classic:'#e7b6aa', cyber:'#d98d9f', crown:'#e7b6aa', astro:'#dbeafe', ninja:'#db9aa9', pirate:'#d6a0a8',
+      headphones:'#e7b6aa', cat:'#f0b5c5', pug:'#a87548', arctic:'#dbeafe', dj_frost:'#bfdbfe', samurai:'#be6677',
+      street:'#c084fc', prism:'#d7b4ee', aurora:'#a7f3d0', cosmic_rainbow:'#b7a4ee'
     };
-    const pal = palettes[skinId] || palettes.classic;
-    const coat=tMat(pal[0],.72,.02), skinShade=tMat(pal[1],.78,.01), accent=tMat(pal[2],.42,.22);
-    const inner=tMat(skinId==='pug'?'#70483e':'#c96f83',.82,.01);
-    const snoutMat=tMat(skinId==='pug'?'#70483e':'#bd8179',.68,.02);
-    const nostrilMat=tMat('#542b2c',.9,0), white=tMat('#fffaf5',.24,.02);
-    const iris=tMat(skinId==='cyber'?'#22d3ee':'#355b7b',.24,.08), pupil=tMat('#101820',.15,.02);
-    const shine=tMat('#ffffff',.12,0,{emissive:'#ffffff',emissiveIntensity:.12});
-    const hoof=tMat(skinId==='pug'?'#4b3027':'#80564f',.88,0);
-    const dark=tMat('#28212a',.72,0);
+    const coat = tMat(palette[skinId] || '#e7b6aa', 0.82, 0.0);
+    const warm = tMat(skinId === 'pug' ? '#b77b64' : '#d99b91', .86, 0);
+    const innerEar = tMat(skinId === 'pug' ? '#80504a' : '#b96f70', .9, 0);
+    const snoutMat = tMat(skinId === 'pug' ? '#70483e' : '#bd8179', .78, 0);
+    const nostrilMat = tMat('#542b2c', .9, 0);
+    const eyeWhite = tMat('#fffaf5', .28, 0);
+    const irisMat = tMat('#355b7b', .28, .04);
+    const pupilMat = tMat('#101820', .18, .02);
+    const glintMat = tMat('#ffffff', .12, 0, {emissive:'#ffffff', emissiveIntensity:.10});
+    const hoof = tMat('#80564f', .9, 0);
+    const dark = tMat('#28212a', .75, 0);
 
-    // Body and belly.
-    tSphere(g,.48,.48,.66,coat,0,.02,0);
-    tSphere(g,.35,.29,.12,skinShade,0,-.08,.56);
-    // Neck/chest transition and oversized round head.
-    tSphere(g,.34,.34,.34,coat,0,.37,.38);
-    const head=new THREE.Group(); head.position.set(0,.61,.62); g.add(head);
-    tSphere(head,.59,.56,.52,coat,0,0,0);
-    // Soft cheeks.
-    tSphere(head,.205,.17,.12,skinShade,-.37,-.12,.36);
-    tSphere(head,.205,.17,.12,skinShade,.37,-.12,.36);
+    // Pear-shaped little body and round oversized head.
+    tSphere(g, .34, .47, .29, coat, 0, -.30, 0);
+    tSphere(g, .50, .48, .405, coat, 0, .39, 0);
+    // Soft cheeks add the friendly silhouette.
+    tSphere(g, .20, .17, .12, warm, -.34, .20, .30);
+    tSphere(g, .20, .17, .12, warm, .34, .20, .30);
 
-    // Ears: tapered but rounded, with clearly visible inner surfaces.
-    [-1,1].forEach(side=>{
-      const ear=tSphere(head,.19,.39,.115,coat,side*.39,.48,-.015);
-      ear.rotation.z=side*-.24;
-      const earInner=tSphere(head,.125,.285,.035,inner,side*.405,.49,.082);
-      earInner.rotation.z=side*-.24;
-      // Small rounded ear tips avoid a sharp triangular silhouette.
-      tSphere(head,.13,.10,.10,coat,side*.42,.76,-.015);
+    // Large upright ears with inset pink inner surfaces.
+    [-1,1].forEach(side => {
+      const ear = tSphere(g, .17, .39, .105, coat, side*.39, .91, -.015);
+      ear.rotation.z = side * -.28;
+      const inner = tSphere(g, .112, .285, .035, innerEar, side*.405, .925, .085);
+      inner.rotation.z = side * -.28;
     });
 
-    // Big forward-facing eyes, layered for readability at game-camera distance.
-    [-1,1].forEach(side=>{
-      tSphere(head,.145,.17,.075,skinShade,side*.225,.12,.438);
-      tSphere(head,.119,.145,.068,white,side*.225,.13,.49);
-      tSphere(head,.083,.105,.052,iris,side*.225,.125,.544);
-      tSphere(head,.052,.075,.035,pupil,side*.225,.12,.584);
-      tSphere(head,.025,.03,.018,shine,side*.255,.17,.607);
+    // Both eyes look forward; layered sockets, irises, pupils and catchlights.
+    [-1,1].forEach(side => {
+      tSphere(g, .132, .153, .060, warm, side*.215, .49, .352);
+      tSphere(g, .108, .128, .060, eyeWhite, side*.215, .49, .397);
+      tSphere(g, .078, .096, .052, irisMat, side*.215, .485, .444);
+      tSphere(g, .050, .070, .035, pupilMat, side*.215, .483, .480);
+      tSphere(g, .021, .026, .015, glintMat, side*.215-.025, .525, .508);
     });
-    // Broad oval snout and dark nostrils.
-    tSphere(head,.315,.205,.17,snoutMat,0,-.105,.535);
-    [-1,1].forEach(side=>{
-      const n=tSphere(head,.043,.073,.025,nostrilMat,side*.115,-.09,.685);
-      n.rotation.z=side*-.16;
+
+    // Broad rounded pig snout and two clearly readable nostrils.
+    tSphere(g, .285, .185, .145, snoutMat, 0, .245, .465);
+    [-1,1].forEach(side => {
+      const nostril = tSphere(g, .035, .064, .018, nostrilMat, side*.105, .255, .594);
+      nostril.rotation.z = side * -.18;
     });
-    // Curved smile below the snout.
-    const smileCurve=new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-.235,-.235,.47),new THREE.Vector3(-.15,-.285,.515),
-      new THREE.Vector3(0,-.30,.53),new THREE.Vector3(.15,-.285,.515),new THREE.Vector3(.235,-.235,.47)
+    // Gentle smile under the snout.
+    const smileCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.25,.095,.392), new THREE.Vector3(-.16,.045,.438),
+      new THREE.Vector3(0,.025,.452), new THREE.Vector3(.16,.045,.438), new THREE.Vector3(.25,.095,.392)
     ]);
-    head.add(new THREE.Mesh(new THREE.TubeGeometry(smileCurve,20,.014,7,false),dark));
+    const smile = new THREE.Mesh(new THREE.TubeGeometry(smileCurve, 18, .012, 6, false), tMat('#80504b', .95, 0));
+    g.add(smile);
 
-    // Four short articulated legs with rounded hooves.
-    const legs=[];
-    [[-.29,.38],[.29,.38],[-.29,-.40],[.29,-.40]].forEach(([x,z])=>{
-      const leg=new THREE.Group(); leg.position.set(x,-.25,z); g.add(leg);
-      tCylinder(leg,.105,.12,.28,coat,0,-.12,0,16);
-      tSphere(leg,.125,.105,.15,hoof,0,-.275,.035);
-      legs.push(leg);
+    // Short outstretched arms, tiny legs and rounded feet like the reference mascot.
+    const arms = [];
+    [-1,1].forEach(side => {
+      const arm = new THREE.Group(); arm.position.set(side*.27, -.02, 0);
+      const upper = tSphere(arm, .245, .105, .105, coat, side*.19, 0, 0); upper.rotation.z = side * -.12;
+      tSphere(arm, .105, .09, .105, warm, side*.37, -.005, .015);
+      g.add(arm); arms.push(arm);
     });
-    // Little arms, attached at the shoulders.
-    const arms=[];
-    [-1,1].forEach(side=>{
-      const arm=new THREE.Group(); arm.position.set(side*.34,.02,.22); g.add(arm);
-      const a=tSphere(arm,.255,.105,.12,coat,side*.16,-.02,.02); a.rotation.z=side*-.20;
-      tSphere(arm,.105,.095,.105,skinShade,side*.34,-.025,.04);
-      arms.push(arm);
+    const legs = [];
+    [-1,1].forEach(side => {
+      const leg = new THREE.Group(); leg.position.set(side*.16, -.64, 0);
+      tCylinder(leg, .085, .105, .20, coat, 0, -.055, 0, 12);
+      tSphere(leg, .105, .075, .13, hoof, 0, -.15, .035);
+      g.add(leg); legs.push(leg);
     });
-    // Curled tail is visible from the back/side camera angle.
-    const tailCurve=new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0,0,0),new THREE.Vector3(.03,.13,-.13),new THREE.Vector3(-.07,.27,-.20),
-      new THREE.Vector3(-.02,.38,-.08),new THREE.Vector3(.08,.32,.02)
-    ]);
-    const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,24,.045,8,false),skinShade);
-    tail.position.set(0,.08,-.59); g.add(tail);
 
-    // Each existing shop skin keeps its identity and gets an attached 3D accessory.
-    const gold=tMat('#facc15',.28,.55), black=tMat('#111827',.55,.12), cloth=tMat(pal[2],.72,.03);
-    if(skinId==='crown'){
-      tCylinder(head,.17,.21,.13,gold,0,.58,0,8);
-      for(let i=0;i<3;i++){const p=tBox(head,.075,.18,.075,gold,(i-1)*.12,.73,0);p.rotation.z=(i-1)*-.18;}
-    } else if(skinId==='cyber'||skinId==='headphones'){
-      tBox(head,.53,.075,.10,black,0,.40,.02);
-      [-1,1].forEach(side=>tSphere(head,.105,.15,.105,accent,side*.48,.02,.02));
-      if(skinId==='cyber') tBox(head,.24,.055,.025,tMat('#22d3ee',.25,.45),0,.41,.09);
-    } else if(skinId==='astro'||skinId==='arctic'||skinId==='dj_frost'){
-      const dome=new THREE.Mesh(new THREE.SphereGeometry(.68,24,16,0,Math.PI*2,0,Math.PI*.52),tMat(skinId==='astro'?'#e2e8f0':'#bae6fd',.3,.28,{transparent:true,opacity:.30,side:THREE.DoubleSide}));
-      dome.position.set(0,.03,.02);head.add(dome);
-      tBox(head,.48,.07,.045,accent,0,-.02,.52);
-    } else if(skinId==='ninja'||skinId==='samurai'){
-      tBox(head,.94,.13,.58,black,0,.39,-.02);
-      tBox(head,.60,.10,.08,cloth,0,-.04,.49);
-      if(skinId==='samurai'){
-        const horn=new THREE.Mesh(new THREE.ConeGeometry(.10,.31,8),gold);horn.position.set(0,.68,.02);head.add(horn);
-      }
-    } else if(skinId==='pirate'){
-      tBox(head,.72,.13,.55,black,0,.43,-.01);tBox(head,.34,.15,.30,dark,0,.56,-.01);
-      tSphere(head,.115,.115,.045,black,.23,.11,.52);
-    } else if(skinId==='street'){
-      tBox(head,.70,.14,.56,cloth,0,.42,-.01);tBox(head,.42,.055,.24,accent,.08,.32,.42);
-    } else if(skinId==='cat'){
-      [-1,1].forEach(side=>{const e=new THREE.Mesh(new THREE.ConeGeometry(.14,.31,10),coat);e.position.set(side*.34,.79,-.015);e.rotation.z=side*-.20;head.add(e);});
-    } else if(skinId==='pug'){
-      tSphere(head,.24,.16,.12,dark,0,.39,-.02);
-      tSphere(head,.11,.10,.08,skinShade,-.18,-.16,.50);tSphere(head,.11,.10,.08,skinShade,.18,-.16,.50);
-    } else if(skinId==='prism'||skinId==='aurora'||skinId==='cosmic_rainbow'){
-      // Distinct luminous forehead jewel and cheek markings for the special skins.
-      const jewel=new THREE.Mesh(new THREE.OctahedronGeometry(.13,1),accent);jewel.position.set(0,.38,.50);head.add(jewel);
-      [-1,1].forEach(side=>tSphere(head,.055,.035,.025,accent,side*.43,-.16,.45));
+    // Skin-specific accessories remain attached to the redesigned mascot.
+    if (skinId === 'crown') {
+      tCylinder(g, .18, .21, .12, tMat('#facc15', .3, .55), 0, .87, 0, 8);
+      for (let i=0;i<3;i++) { const p=tBox(g,.07,.17,.07,tMat('#fde047',.3,.4),(i-1)*.12,.99,0); p.rotation.z=(i-1)*-.18; }
+    } else if (skinId === 'cyber' || skinId === 'headphones') {
+      tBox(g,.48,.075,.09,tMat('#111827',.25,.55),0,.73,.02);
+      tSphere(g,.10,.13,.09,tMat(skinId==='cyber'?'#22d3ee':'#7c3aed',.3,.5),-.40,.42,.02);
+      tSphere(g,.10,.13,.09,tMat('#334155',.4,.5),.40,.42,.02);
+    } else if (skinId === 'astro' || skinId === 'arctic' || skinId === 'dj_frost') {
+      tSphere(g,.54,.52,.44,tMat(skinId==='astro'?'#e2e8f0':'#bae6fd',.32,.35,{transparent:true,opacity:.22}),0,.40,0);
+      tBox(g,.42,.07,.04,tMat('#38bdf8',.28,.4),0,.46,.48);
+    } else if (skinId === 'ninja' || skinId === 'samurai') {
+      tBox(g,.82,.09,.55,tMat(skinId==='ninja'?'#111827':'#991b1b',.6,.05),0,.70,0);
+      if (skinId==='samurai') { const horn=new THREE.Mesh(new THREE.ConeGeometry(.09,.30,6),tMat('#facc15',.35,.45)); horn.position.set(0,1.00,.02); g.add(horn); }
+    } else if (skinId === 'pirate') {
+      tBox(g,.65,.11,.48,tMat('#1f2937',.8,.05),0,.79,0);
+      tBox(g,.30,.12,.28,tMat('#111827',.8,.05),0,.89,0);
+    } else if (skinId === 'street') {
+      tBox(g,.62,.12,.48,tMat('#7c3aed',.7,.05),0,.79,0);
+      tBox(g,.34,.045,.22,tMat('#a78bfa',.7,.05),.10,.70,.42);
+    } else if (skinId === 'cat') {
+      [-1,1].forEach(side=>{const e=new THREE.Mesh(new THREE.ConeGeometry(.12,.27,8),coat);e.position.set(side*.29,1.05,0);e.rotation.z=side*-.22;g.add(e);});
     }
 
-    // Orientation: the mascot's face (+Z) points along the train (+X).
-    g.rotation.y=Math.PI/2;
-    g.userData.legs=legs; g.userData.arms=arms; g.userData.head=head; g.userData.tail=tail;
-    g.userData.skinId=skinId;
+    // Preserve the existing animation hooks used by the game loop.
+    // Character looks along the train's direction of travel (+X), not toward the viewer.
+    g.rotation.y = Math.PI / 2;
+    g.userData.legs = legs;
+    g.userData.arms = arms;
+    g.userData.skinId = skinId;
     return g;
   }
 
@@ -4053,6 +4047,7 @@ function renderEscape() {
     }
     threeScene.add(threeTrack);
     buildCity3D();
+    threeLastLocation = (Math.floor(distance / KM_PER_LEVEL)) % LOCATIONS.length;
     // Street lamps add scale and depth to the original railway scene.
     for (let i = 0; i < 7; i++) {
       const x = -18 + i * 6;
@@ -4077,6 +4072,20 @@ function renderEscape() {
     } else if (type === 'puddle') {
       const disc = new THREE.Mesh(new THREE.CircleGeometry(.65, 24), blue); disc.rotation.x = -Math.PI / 2; disc.position.y = .035; g.add(disc);
       tBox(g, .65, .025, .04, tMat('#e0f2fe', .2, .2), 0, .06, 0);
+    } else if (type === 'low') {
+      // Fallen branch: low wooden trunk with small side branches (jump obstacle).
+      const bark = tMat('#78350f', .9, .02), leaf = tMat('#16a34a', .9, .01);
+      tCylinder(g, .12, .15, 2.45, bark, 0, .13, 0, 9).rotation.x = Math.PI / 2;
+      for (const z of [-.72, -.18, .42, .82]) {
+        const twig = tCylinder(g, .035, .055, .62, bark, 0, .22, z, 7);
+        twig.rotation.x = Math.PI / 2; twig.rotation.z = z < 0 ? -.38 : .38;
+        tSphere(g, .12, .09, .12, leaf, 0, .34, z + (z < 0 ? -.12 : .12));
+      }
+    } else if (type === 'pole') {
+      // Fallen pole laid across the roof; it remains a jump obstacle.
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 2.55, 10), metal);
+      pole.rotation.x = Math.PI / 2; pole.position.y = .16; pole.castShadow = true; g.add(pole);
+      for (const z of [-1.12, 1.12]) tBox(g, .22, .20, .12, gold, 0, .16, z);
     } else if (type === 'spikes' || type === 'saw') {
       for (let i = 0; i < 7; i++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(.17,.55,6), metal); cone.position.set(0,.27,-1.15+i*.383); cone.castShadow=true; g.add(cone); }
       if (type === 'saw') { const disk = new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.12,18), metal); disk.rotation.z=Math.PI/2; disk.position.set(.10,.36,0); g.add(disk); }
@@ -4090,6 +4099,18 @@ function renderEscape() {
       tSphere(g,.17,.42,.17,tMat('#fde047',.3,.05,{emissive:'#facc15',emissiveIntensity:1}),0,.56,.05);
     } else if (type === 'barrel') {
       tCylinder(g,.34,.34,.75,red,0,.38,0,12); tBox(g,.68,.08,.72,metal,0,.25,0);
+    } else if (type === 'bridge') {
+      // Tram-mode low bridge: a clear overhead frame that requires ducking.
+      for (const z of [-1.18, 1.18]) tBox(g,.16,1.35,.16,metal,0,.675,z);
+      tBox(g,.26,.22,2.78,gold,0,1.30,0);
+    } else if (type === 'branch') {
+      // Tram-mode fallen branch across the road; it requires a jump.
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(.14,.17,2.55,9),wood);
+      log.rotation.x=Math.PI/2; log.position.y=.17; log.castShadow=true; g.add(log);
+      for (const z of [-.72,.42]) {
+        const twig = new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,.58,7),wood);
+        twig.position.set(0,.35,z); twig.rotation.x=Math.PI/2; twig.rotation.z=z<0?-.42:.42; g.add(twig);
+      }
     } else {
       tBox(g, .95, .78, .95, wood, 0, .39, 0);
       tBox(g, .08, .82, 1.0, gold, 0, .39, 0);
@@ -4127,7 +4148,20 @@ function renderEscape() {
   }
 
   function initThree3D() {
-    if (!window.THREE || !worldCanvas) return false;
+    if (!worldCanvas) return false;
+    if (threeReady) return true;
+    if (!window.THREE) {
+      // Retry from a second CDN if the primary Three.js host is unavailable.
+      if (!initThree3D._fallbackRequested) {
+        initThree3D._fallbackRequested = true;
+        const fallbackScript = document.createElement('script');
+        fallbackScript.src = 'https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js';
+        fallbackScript.onload = function() { initThree3D._fallbackRequested = false; initThree3D(); };
+        fallbackScript.onerror = function() { initThree3D._fallbackRequested = false; console.warn('Three.js fallback CDN could not be loaded.'); };
+        document.head.appendChild(fallbackScript);
+      }
+      return false;
+    }
     try {
       threeRenderer = new THREE.WebGLRenderer({ canvas:worldCanvas, antialias:true, alpha:false, powerPreference:'high-performance' });
       threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -4137,8 +4171,10 @@ function renderEscape() {
       threeRenderer.toneMapping = THREE.ACESFilmicToneMapping; threeRenderer.toneMappingExposure = 1.12;
       threeScene = new THREE.Scene();
       threeCamera = new THREE.PerspectiveCamera(47, Math.max(1,W)/Math.max(1,H), .1, 120);
-      const initialHFov=42*Math.PI/180; threeCamera.fov=(2*Math.atan(Math.tan(initialHFov/2)/threeCamera.aspect))*180/Math.PI; threeCamera.updateProjectionMatrix();
-      threeCamera.position.set(-8.2, 8.0, 18.5); threeCamera.lookAt(0, 1.75, 0);
+      const initialHFov=52*Math.PI/180; threeCamera.fov=(2*Math.atan(Math.tan(initialHFov/2)/threeCamera.aspect))*180/Math.PI; threeCamera.updateProjectionMatrix();
+      const cameraMobile = W < 620 || H > W;
+      threeCamera.position.set(cameraMobile ? -14.0 : -12.5, cameraMobile ? 12.2 : 10.8, cameraMobile ? 30.0 : 26.0);
+      threeCamera.lookAt(cameraMobile ? 4.5 : 3.0, 1.9, 0);
       threeScene.add(new THREE.HemisphereLight('#dbeafe','#1e293b',2.0));
       const sun = new THREE.DirectionalLight('#fff1d6',2.3); sun.position.set(-5,12,10); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); threeScene.add(sun);
       const rim = new THREE.DirectionalLight('#38bdf8',.8); rim.position.set(8,5,-8); threeScene.add(rim);
@@ -4230,6 +4266,8 @@ function renderEscape() {
     threeSleepers.forEach((sl,i) => { let x=-20+i*.98-(railOffset*.035); while(x < -21) x += 41.16; sl.position.x=x; });
     threeTrafficCars.forEach((car,i) => { let x=-18+i*9-(cityOffset*.012); while(x < -25) x += 45; while(x > 25) x -= 45; car.position.x=x; });
     if (mode === 'escape') {
+      threeParticles.forEach(m => { m.visible = false; });
+      if (threeBoss) threeBoss.visible = false;
       if (threeTrain) threeTrain.visible=false;
       if (threeRoad) threeRoad.visible=true;
       threeCar.visible=true; threeCar.position.set(-7.3,0,-.2); threeCar.rotation.y=Math.sin(escapeRun.carPulse)*.015;
@@ -4271,9 +4309,8 @@ function renderEscape() {
       model.position.set(tMapX(px), 2.34 + jump + (isDucking ? -.12 : 0), (i%2 ? .12 : -.12));
       model.scale.set(.84, isDucking?.54:.84, .84);
       model.rotation.z=Math.sin(pig.wobble)*.035;
-      const legs=model.userData.legs||[]; legs.forEach((leg,j)=>{leg.rotation.z=Math.sin(pig.wobble+(j%2)*Math.PI)*.16; leg.rotation.x=Math.sin(pig.wobble+(j<2?0:Math.PI))*.09;});
+      const legs=model.userData.legs||[]; legs.forEach((leg,j)=>{leg.rotation.z=Math.sin(pig.wobble+(j%2)*Math.PI)*.16;});
       const arms=model.userData.arms||[]; arms.forEach((arm,j)=>{arm.rotation.z=Math.sin(pig.wobble+(j%2)*Math.PI)*.08;});
-      if(model.userData.tail) model.userData.tail.rotation.x=Math.sin(pig.wobble*1.7)*.18;
     });
     syncObjects3D(obstacles, threeObstacles, ob=>makeObstacle3D(ob.type), 2.02);
     // Keep obstacle collision visuals aligned to the roof plane and full train width.
@@ -4285,17 +4322,37 @@ function renderEscape() {
     // Boss is a real 3D character, while its health bar remains part of the HUD.
     threeBoss.visible=!!boss;
     if (boss) { threeBoss.position.set(8.1,2.95,.15); threeBoss.rotation.y=Math.sin(performance.now()*.001)*.10; }
-    // Tiny 3D spark particles reuse the game's existing particle system.
-    if (threeParticles.length !== particles.length) {
-      threeParticles.forEach(p=>{threeScene.remove(p); if(p.geometry)p.geometry.dispose();if(p.material)p.material.dispose();}); threeParticles=[];
-      particles.slice(0,80).forEach(p=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.045,6,6),tMat(p.color||'#facc15',.5,.05,{emissive:p.color||'#facc15',emissiveIntensity:.45}));threeScene.add(m);threeParticles.push(m);});
+    // Reuse a capped particle pool. The previous length comparison recreated
+    // all meshes every frame whenever the particle count exceeded 80.
+    const particleCount = Math.min(particles.length, 80);
+    while (threeParticles.length < particleCount) {
+      const p = particles[threeParticles.length];
+      const color = p.color || '#facc15';
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(.045, 6, 6),
+        tMat(color, .5, .05, { emissive: color, emissiveIntensity: .45 })
+      );
+      threeScene.add(mesh); threeParticles.push(mesh);
     }
-    particles.slice(0,threeParticles.length).forEach((p,i)=>{const m=threeParticles[i];m.position.set(tMapX(p.x),Math.max(.15,2.0+(H*.76-p.y)/H*2.2),.55);m.visible=p.life>0;});
-    threeCamera.position.x=(shakeTime>0||boostTimer>0)?(Math.random()-.5)*.10:0;
-    // Camera follows from behind and slightly to the side, making the pig backs readable.
-    threeCamera.position.y = 8.0 + (turning > 0 ? .18 : 0);
-    threeCamera.position.x = -8.2 + (shakeTime>0 ? (Math.random()-.5)*.10 : 0);
-    threeCamera.lookAt(0,1.75,0);
+    for (let i = 0; i < threeParticles.length; i++) {
+      const mesh = threeParticles[i], p = particles[i];
+      if (!p) { mesh.visible = false; continue; }
+      const color = p.color || '#facc15';
+      if (mesh.material.color.getHexString() !== new THREE.Color(color).getHexString()) {
+        mesh.material.color.set(color); mesh.material.emissive.set(color);
+      }
+      mesh.position.set(tMapX(p.x), Math.max(.15, 2.0 + (H*.76-p.y)/H*2.2), .55);
+      mesh.visible = p.life > 0;
+    }
+    // Camera stays behind and above the train. The longer distance and wider
+    // horizontal FOV keep both the pig row and upcoming obstacles in view.
+    const cameraMobile = W < 620 || H > W;
+    threeCamera.position.set(
+      (cameraMobile ? -14.0 : -12.5) + (shakeTime > 0 ? (Math.random() - .5) * .10 : 0),
+      (cameraMobile ? 12.2 : 10.8) + (turning > 0 ? .18 : 0),
+      cameraMobile ? 30.0 : 26.0
+    );
+    threeCamera.lookAt(cameraMobile ? 4.5 : 3.0, 1.9, 0);
   }
 
   function renderOverlay3D() {
@@ -4338,25 +4395,20 @@ function renderEscape() {
     if(slowmoTimer>0){ctx.strokeStyle='rgba(192,132,252,.6)';ctx.lineWidth=8;ctx.strokeRect(4,4,W-8,H-8);}
   }
 
-  let threeFrameErrorAt = 0;
   function render3D() {
-    // On the game-over screen keep the last 3D world alive instead of rebuilding
-    // gameplay objects after the run has ended. The HTML result panel stays above it.
-    if (mode !== 'over-screen') updateThree3D();
+    updateThree3D();
     threeRenderer.render(threeScene,threeCamera);
     renderOverlay3D();
   }
 
   function render() {
-    if (threeReady && threeRenderer && threeScene && threeCamera) {
-      try { render3D(); threeFrameErrorAt = 0; return; }
+    if (threeReady) {
+      try { render3D(); return; }
       catch (err) {
-        // A transient frame error must never permanently switch the whole game to 2D.
-        // Keep the 3D canvas active and retry on the next animation frame.
-        const now = performance.now();
-        if (now - threeFrameErrorAt > 2500) { console.warn('3D frame skipped; keeping 3D renderer active.',err); threeFrameErrorAt = now; }
-        try { threeRenderer.render(threeScene,threeCamera); } catch (_) {}
-        return;
+        console.warn('3D frame failed; falling back to 2D.', err);
+        threeReady = false;
+        if (threeRenderer) { try { threeRenderer.dispose(); } catch (_) {} threeRenderer = null; }
+        document.querySelector('.canvas-wrap').classList.remove('three-active');
       }
     }
     render2D();
@@ -4364,6 +4416,8 @@ function renderEscape() {
 
   function loop(now) {
     requestAnimationFrame(loop);
+    // Keep the header restart control visible and enabled. Its click handler
+    // still permits a restart only from the game-over screen.
     const el = now - lastTime;
     // на экранах 90/120 Гц слабым устройствам не нужно рисовать каждый кадр
     if (perf.level > 0 && el < 14) return;
@@ -4423,8 +4477,29 @@ function renderEscape() {
   function revive() {
     if (revived || save.coins < 500) return;
     revived = true; save.coins -= 500; persist(); started = true; screen.classList.remove('show');
-    if (backTo === 'escape-over') { mode = 'escape'; tram.heat = 0; tram.dead = false; escapeRun.obstacles = []; escapeRun.spawn = 2; gripBtn.style.display = 'none'; boostBtn.textContent = '⚡ УСКОРЕНИЕ'; }
-    else { initPigs(); obstacles = []; shieldTimer = 5; mode = lastRun; }
+    if (backTo === 'escape-over') {
+      mode = 'escape'; tram.heat = 0; tram.dead = false;
+      escapeRun.obstacles = []; escapeRun.spawn = 2;
+      gripBtn.style.display = 'none'; boostBtn.textContent = '⚡ УСКОРЕНИЕ';
+    } else {
+      // A paid revive must continue the same run, not silently reset distance,
+      // rewards, boss progress and the current city through initPigs().
+      const keep = {
+        distance, paid, earned, bestDistance, bossAt, bossCount,
+        turnTimer, warnTimer, turning, flyOff, turnLossResolved,
+        boss, resumeCd, resumeLast, speedRamp, goTimer
+      };
+      initPigs();
+      distance = keep.distance; paid = keep.paid; earned = keep.earned;
+      bestDistance = Math.max(bestDistance, keep.bestDistance);
+      bossAt = keep.bossAt; bossCount = keep.bossCount;
+      turnTimer = keep.turnTimer; warnTimer = keep.warnTimer;
+      turning = keep.turning; flyOff = keep.flyOff; turnLossResolved = keep.turnLossResolved;
+      boss = keep.boss; resumeCd = keep.resumeCd; resumeLast = keep.resumeLast;
+      speedRamp = keep.speedRamp; goTimer = keep.goTimer;
+      obstacles = []; bonuses = []; items = []; itemTimer = .5;
+      shieldTimer = 5; mode = lastRun;
+    }
   }
 
   // --- Игра 2: трамвай и пантограф ---
@@ -4451,13 +4526,21 @@ function renderEscape() {
     R.obstacles.forEach(o => {
       const previousX = o.x;
       o.x -= R.speed * dt;
-      // Широкое окно столкновения: игроку не нужно попасть в один-единственный кадр.
-      if (!o.hit && previousX >= tx - 42 && o.x <= tx + 42) {
+      // Continuous crossing test: works even if a low-FPS frame moves the
+      // obstacle from one side of the player to the other in a single update.
+      if (!o.hit && previousX >= tx && o.x <= tx) {
         o.hit = true;
-        const lift = jumpLift();
-        if (o.type === 'bridge' && !isDucking) why = 'Пантограф врезался в мост!';
-        // Ветка теперь находится на уровне крыши трамвая; достаточно обычного прыжка.
-        if (o.type === 'branch' && lift < 18) why = 'Свинка не перепрыгнула ветку!';
+        const span = previousX - o.x;
+        const crossing = span > 0 ? Math.max(0, Math.min(1, (previousX - tx) / span)) : 1;
+        const jumpRemainingAtCrossing = jumpTimer > 0
+          ? Math.min(jumpDur, jumpTimer + dt * (1 - crossing))
+          : 0;
+        const liftAtCrossing = jumpRemainingAtCrossing > 0
+          ? Math.sin(Math.PI * jumpRemainingAtCrossing / jumpDur) * 2.5 * JUMP_MAX
+          : 0;
+        const duckingAtCrossing = duckHeld && jumpRemainingAtCrossing <= 0;
+        if (o.type === 'bridge' && !duckingAtCrossing) why = 'Пантограф врезался в мост!';
+        if (o.type === 'branch' && liftAtCrossing < 18) why = 'Свинка не перепрыгнула ветку!';
       }
     });
     R.obstacles = R.obstacles.filter(o => o.x > -100);

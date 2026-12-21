@@ -2152,7 +2152,7 @@ function dailyInfo() {
     const frame = frameName ? ' frame-' + frameName : rank === 1 ? ' frame-gold' : rank === 2 ? ' frame-silver' : rank === 3 ? ' frame-bronze' : '';
     return '<div class="lb-row' + (me ? ' me' : '') + (r.banner ? ' has-banner' : '') + frame + '">' + (r.banner ? '<div class="lb-banner-bg" style="background-image:url('+esc(r.banner)+');opacity:'+(Number(r.bannerOpacity)||.45)+'"></div>' : '') + '<div class="lb-rank">' + rank + '</div>' +
       '<div class="lb-avatar-wrap' + (r.frame ? ' frame-' + esc(r.frame) : '') + '"><div class="lb-av">' + esc(name.trim().charAt(0).toUpperCase()) +
-      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">n</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15',neon:'#67e8f9',brightgold:'#facc15',snow:'#e0f2fe',sakura:'#f9a8d4',toxic:'#a3e635'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD',neon:'NEON',brightgold:'GOLD',snow:'SNOW',sakura:'SAKURA',toxic:'TOXIC'}[r.frame] || '') + '</span>' : '')) + '</div>' +
+      (r.photo ? '<img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="if(this.dataset.retry){this.remove()}else{this.dataset.retry=1;var i=this;setTimeout(function(){i.src+=(i.src.indexOf(\'?\')<0?\'?\':\'&\')+\'retry=1\'},2500)}">' : '') + '</div>' + (r.frame === 'hare' ? '<span class="lb-frame-caption"><span class="lb-frame-typing">n</span></span>' : (r.frame ? '<span class="lb-frame-caption" style="color:' + ({admin:'#facc15',moderator:'#38bdf8',developer:'#c4b5fd',vip:'#f9a8d4',lokh:'#bef264',fire:'#fb923c',ice:'#67e8f9',shadow:'#a78bfa',bp_gold:'#facc15',neon:'#67e8f9',brightgold:'#facc15',snow:'#e0f2fe',sakura:'#f9a8d4',toxic:'#a3e635'}[r.frame] || '#e2e8f0') + '">' + ({admin:'АДМИН',moderator:'МОДЕР',developer:'DEV',vip:'VIP',lokh:'ЛОХ',fire:'ОГОНЬ',ice:'ЛЁД',shadow:'ТЕНЬ',bp_gold:'GOLD',neon:'NEON',brightgold:'GOLD',snow:'SNOW',sakura:'SAKURA',toxic:'TOXIC'}[r.frame] || '') + '</span>' : '')) + '</div>' +
       '<div class="lb-name"><b' + nm + '>' + esc(name) + '</b>' + (r.username ? '<small' + un + '>@' + esc(r.username) + '</small>' : '') + '</div>' +
       '<div class="lb-score"><small' + scorePaint + '>🚆 ' + fmt(r.score || 0) + ' км</small><small' + scorePaint + '>🚋 ' + fmt(r.escapeScore || 0) + ' м</small><b' + scorePaint + '>★ ' + fmt(r.bestScore || Math.max(r.score || 0, r.escapeScore || 0)) + '</b></div></div>';
   }
@@ -2253,7 +2253,7 @@ function dailyInfo() {
     else if (act === 'admin-red-gradient') adminAction('red_gradient');
     else if (act === 'admin-normal') adminAction('normal');
     else if (act === 'admin-frame-hare') adminAction('frame_hare');
-    else if (act.startsWith('admin-frame-') && act !== 'admin-frame-hare' && act !== 'admin-frame-none') adminAction('frame_' + act.slice('admin-frame-'.length));
+    else if (act.startsWith('admin-frame-') && act !== 'admin-frame-hare' && act !== 'admin-frame-none' && act !== 'admin-frame-apply') adminAction('frame_' + act.slice('admin-frame-'.length));
     else if (act === 'admin-frame-none') adminAction('frame_none');
     else if (act === 'admin-bp') adminAction('bp_grant');
     else if (act === 'admin-paint') adminAction('color:' + (document.getElementById('admPart')?.value || 'name_color') + ':' + (document.getElementById('admColor')?.value || 'none'));
@@ -4146,15 +4146,52 @@ function renderEscape() {
     for(const x of [-.42,.42]){const cord=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.82,5),cordMat);cord.position.set(x*.75,.40,0);cord.rotation.z=x*.32;g.add(cord);}
     return g;
   }
-  function syncAirModels3D(source,map,rescue) {
-    const live=new Set(source);
-    for(const [obj,mesh] of map.entries()) if(!live.has(obj)){threeScene.remove(mesh);clearGroup(mesh);map.delete(obj);}
-    source.forEach(obj=>{
-      let mesh=map.get(obj);if(!mesh){mesh=makeParachutePig3D();map.set(obj,mesh);threeScene.add(mesh);}
-      mesh.visible=true;
-      if(rescue){const k=Math.min(1,(obj.t||0)/1.5);mesh.position.set(tMapX(pigX(obj.pig)),2.15+k*2.6,.48);}
-      else {mesh.position.set(tMapX(obj.x),tMapY(obj.y),.52);mesh.rotation.z=obj.rot||0;}
+  // Дрон приносит спасённую свинку, ставит на место и улетает.
+  const leavingDrones = [];
+  function makeDronePig3D() {
+    const g = new THREE.Group(), pig = makePig3D(SKINS[skinIdx].id), drone = new THREE.Group(), rotors = [];
+    pig.scale.setScalar(.84); g.add(pig);
+    const body = tMat('#e2e8f0', .35, .5), dark = tMat('#1e293b', .6, .4), light = tMat('#22d3ee', .3, .2, { emissive:'#06b6d4', emissiveIntensity:1.2 });
+    tBox(drone, .55, .22, .45, body, 0, 0, 0);
+    tSphere(drone, .09, .07, .09, light, .29, -.03, 0);
+    for (const x of [-.55, .55]) for (const z of [-.45, .45]) {
+      tBox(drone, .08, .14, .08, dark, x, .08, z);
+      const rotor = new THREE.Group(); rotor.position.set(x, .18, z);
+      tBox(rotor, .62, .025, .07, dark, 0, 0, 0); drone.add(rotor); rotors.push(rotor);
+    }
+    for (const z of [-1, 1]) { tBox(drone, 1.2, .05, .06, dark, 0, 0, z*.23).rotation.y = z*.68; }
+    drone.position.y = 1.65; g.add(drone);
+    const cord = tBox(g, .03, .55, .03, dark, 0, 1.27, 0);
+    g.userData = { pig: pig, cord: cord, rotors: rotors };
+    return g;
+  }
+  function syncAirModels3D(source, map, rescue) {
+    const live = new Set(source), spin = performance.now() * .04;
+    for (const [obj, mesh] of map.entries()) if (!live.has(obj)) {
+      map.delete(obj);
+      if (rescue && obj.t >= 1.5) {
+        mesh.remove(mesh.userData.pig, mesh.userData.cord);
+        clearGroup({ children: [mesh.userData.pig, mesh.userData.cord], remove: function(c) { this.children.splice(this.children.indexOf(c), 1); } });
+        leavingDrones.push({ mesh: mesh, start: performance.now(), y: mesh.position.y, x: mesh.position.x });
+      } else { threeScene.remove(mesh); clearGroup(mesh); }
+    }
+    source.forEach(obj => {
+      let mesh = map.get(obj);
+      if (!mesh) { mesh = rescue ? makeDronePig3D() : makeParachutePig3D(); map.set(obj, mesh); threeScene.add(mesh); }
+      mesh.visible = true;
+      if (rescue) {
+        const k = Math.min(1, (obj.t || 0) / 1.5), left = (1 - k) * (1 - k);
+        mesh.position.set(tMapX(pigX(obj.pig)) + left * 5, 2.34 + left * 3.5, obj.pig.slot % 2 ? .12 : -.12);
+        mesh.userData.rotors.forEach((r, i) => { r.rotation.y = spin + i; });
+      } else { mesh.position.set(tMapX(obj.x), tMapY(obj.y), .52); mesh.rotation.z = obj.rot || 0; }
     });
+    if (rescue) for (let i = leavingDrones.length - 1; i >= 0; i--) {
+      const d = leavingDrones[i], t = (performance.now() - d.start) / 1000;
+      d.mesh.position.set(d.x + t * t * 6, d.y + t * t * 5, d.mesh.position.z);
+      d.mesh.userData.rotors.forEach((r, j) => { r.rotation.y = spin + j; });
+      d.mesh.visible = mode !== 'escape';
+      if (t > 1.2) { threeScene.remove(d.mesh); clearGroup(d.mesh); leavingDrones.splice(i, 1); }
+    }
   }
 
   function makeBonus3D(type) {

@@ -847,7 +847,7 @@ canvas { image-rendering: auto; }
   const tg = window.Telegram && window.Telegram.WebApp;
   if (tg) {
     tg.ready();
-    tg.expand();
+    tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); if (tg.enableClosingConfirmation) tg.enableClosingConfirmation();
     if (tg.setHeaderColor) tg.setHeaderColor('#0f172a');
     if (tg.setBackgroundColor) tg.setBackgroundColor('#0b0914');
   }
@@ -1185,7 +1185,8 @@ canvas { image-rendering: auto; }
   let floaters = [];
   let shakeTime = 0;
 
-  let cityOffset = 0;
+  let cityOffset = 0, cityTravel = 0, railTravel = 0;
+  const wrap3D = (x, min, len) => ((x - min) % len + len) % len + min;
   let railOffset = 0;
   let pigs = [];
   let flyingPigs = [];
@@ -2763,6 +2764,7 @@ function dailyInfo() {
       if (bestDirty) { bestDirty = false; setText(_uiCache.best || (_uiCache.best = document.getElementById('bestVal')), fmt(bestDistance) + ' км'); }
     }
 
+    cityTravel += currentSpeed * 0.45 * effDt; railTravel += currentSpeed * 2.4 * effDt;
     cityOffset = (cityOffset + currentSpeed * 0.45 * effDt) % 600;
     railOffset = (railOffset + currentSpeed * 2.4 * effDt) % 60;
 
@@ -2786,7 +2788,7 @@ function dailyInfo() {
       const types = obsTypes(level);
       const type = types[Math.floor(rnd() * types.length)];
       obstacles.push({
-        x: W + Math.max(180, W * 0.42),
+        x: W * 2.8,
         type: type,
         hit: {}
       });
@@ -2800,7 +2802,7 @@ function dailyInfo() {
       const bTypes = ['pig', 'shield', 'gold', 'coin', 'coin', 'x2', 'magnet'];
       const bType = bTypes[Math.floor(rnd() * bTypes.length)];
       bonuses.push({
-        x: W + 40,
+        x: W * 2.8,
         y: H * 0.74 - 42,
         type: bType,
         phase: Math.random() * Math.PI * 2
@@ -2941,7 +2943,7 @@ function dailyInfo() {
     duckBtn.classList.toggle('active', isDucking);
     if (escapeRun.spawn <= 0) {
       const type = ESCAPE_OBS[Math.floor(Math.random() * ESCAPE_OBS.length)];
-      escapeRun.obstacles.push({ x: W + Math.max(180, W * 0.42), type: type, hit: false });
+      escapeRun.obstacles.push({ x: W * 2.8, type: type, hit: false });
       escapeRun.spawn = Math.max(0.82, 1.55 - escapeRun.distance / 5000) + Math.random() * 0.55;
     }
     for (let i = escapeRun.obstacles.length - 1; i >= 0; i--) {
@@ -3002,7 +3004,7 @@ function dailyInfo() {
       warnTimer = Math.max(0, warnTimer - dt);
       if (!warnTimer) { turning = 2.2; turnLossResolved = false; }
     } else if ((turnTimer -= dt) <= 0) {
-      warnTimer = 2.5; obstacles = []; turnTimer = 18 + rnd() * 10;
+      warnTimer = 2.5; obstacles = obstacles.filter(o => o.x < W * 2); turnTimer = 18 + rnd() * 10;
       haptic('heavy'); playTone(880, 'square', 0.3);
     }
   }
@@ -3960,6 +3962,19 @@ function renderEscape() {
     tBox(threeTrain, 14.8, .07, .10, tMat('#94a3b8', .35, .65), -.1, 1.92, 0);
     // Front headlight
     tSphere(threeTrain, .14, .12, .10, tMat('#fde047', .25, .1, { emissive:'#facc15', emissiveIntensity:1.5 }), 8.6, 1.18, .1);
+    // Фары и свет на рельсах (без настоящих источников света, чтобы не тормозить телефон).
+    const lampMat = new THREE.MeshBasicMaterial({ color: '#fff7c2' });
+    for (const z of [-.45, .45]) tSphere(threeTrain, .17, .17, .17, lampMat, 8.4, 1.08, z);
+    const addBeam = (points, strength) => {
+      const geo = new THREE.BufferGeometry(), c = [];
+      points.forEach((pt, i) => { const k = i < 2 ? strength : 0; c.push(k, k * .9, k * .55); });
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      threeTrain.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+    };
+    addBeam([[9.2,-.18,-.9], [9.2,-.18,.9], [20,-.18,3.4], [20,-.18,-3.4]], .55);
+    for (const z of [-.45, .45]) addBeam([[8.5,1.13,z], [8.5,1.03,z], [17,-.18,z*3], [17,.5,z*3]], .22);
     threeScene.add(threeTrain);
     threeLastTrainSkin = save.trainSkin;
   }
@@ -3968,8 +3983,13 @@ function renderEscape() {
     threeBuildings.forEach(o => { threeScene.remove(o); clearGroup(o); }); threeBuildings = [];
     threeStreetProps.forEach(o => { threeScene.remove(o); clearGroup(o); }); threeStreetProps = [];
     const loc = LOCATIONS[(Math.floor(distance / KM_PER_LEVEL)) % LOCATIONS.length];
-    const facade = [loc.city || '#1c1433','#334155','#475569','#7c3aed','#36536b','#805b48'];
-    for (let i = 0; i < 22; i++) {
+    const palettes = [
+      ['#2a1f55','#3b2f7a','#475569','#7c3aed','#36536b','#4c3a8c'],
+      ['#0e7490','#155e75','#1e3a8a','#0d9488','#be185d','#164e63'],
+      ['#9a3412','#7f1d1d','#b45309','#a16207','#78350f','#c2410c'],
+      ['#3b0764','#581c87','#1e1b4b','#86198f','#312e81','#6b21a8']];
+    const facade = palettes[Math.floor(distance / KM_PER_LEVEL) % palettes.length];
+    for (let i = 0; i < 40; i++) {
       const group = new THREE.Group();
       const style = i % 5;
       const w = 1.25 + (i % 4) * .52, h = 3.0 + ((i * 7) % 7) * .72, d = .9 + (i % 3) * .48;
@@ -4012,7 +4032,7 @@ function renderEscape() {
 
     // Independent roadside props: lamps, trees, signs and bus-stop shelters.
     const poleMat=tMat('#334155',.55,.55), leafMats=['#15803d','#16a34a','#4d7c0f'].map(c=>tMat(c,.9,.02));
-    for(let i=0;i<12;i++) {
+    for(let i=0;i<22;i++) {
       const prop=new THREE.Group(), kind=i%4, z= i%2 ? 5.2 : -5.0;
       if(kind===0) {
         tCylinder(prop,.045,.07,3.3,poleMat,0,1.35,0,8);
@@ -4037,19 +4057,19 @@ function renderEscape() {
 
   function buildWorld3D() {
     const groundMat = tMat('#202638', .98, .02);
-    threeGround = tBox(threeScene, 90, .22, 38, groundMat, 0, -.52, -2);
+    threeGround = tBox(threeScene, 220, .22, 110, groundMat, 30, -.52, -10);
     const railMat = tMat('#64748b', .35, .78), sleeperMat = tMat('#4b5563', .95, .04);
     threeTrack = new THREE.Group();
-    for (const z of [-1.18, 1.18]) tBox(threeTrack, 40, .12, .13, railMat, 0, -.28, z);
-    for (let i = 0; i < 42; i++) {
-      const sl = tBox(threeTrack, .38, .12, 3.3, sleeperMat, -20 + i * .98, -.36, 0);
+    for (const z of [-1.18, 1.18]) tBox(threeTrack, 104, .12, .13, railMat, 20, -.28, z);
+    for (let i = 0; i < 104; i++) {
+      const sl = tBox(threeTrack, .38, .12, 3.3, sleeperMat, -30 + i * .98, -.36, 0);
       threeSleepers.push(sl);
     }
     threeScene.add(threeTrack);
     buildCity3D();
     threeLastLocation = (Math.floor(distance / KM_PER_LEVEL)) % LOCATIONS.length;
     // Street lamps add scale and depth to the original railway scene.
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 14; i++) {
       const x = -18 + i * 6;
       tCylinder(threeScene, .055, .075, 3.2, tMat('#334155', .6, .45), x, 1.05, -3.2, 8);
       tBox(threeScene, .72, .10, .16, tMat('#fef08a', .25, .1, { emissive:'#facc15', emissiveIntensity:.8 }), x + .28, 2.60, -3.2);
@@ -4184,10 +4204,10 @@ function renderEscape() {
       threeEscapePigs = pigs.map(() => { const p=makePig3D(SKINS[skinIdx].id); p.scale.setScalar(.78); threeEscapePigGroup.add(p); return p; });
       threeRoad = new THREE.Group();
       // A parallel city road sits below the train roof in the foreground.
-      tBox(threeRoad, 48, .16, 5.8, tMat('#20242c',.98,.01), 0, -.42, 6.0);
-      tBox(threeRoad, 48, .035, .12, tMat('#facc15',.65,.05), 0, -.315, 3.25);
-      tBox(threeRoad, 48, .035, .12, tMat('#facc15',.65,.05), 0, -.315, 8.75);
-      for(let x=-23;x<24;x+=2.8) tBox(threeRoad,1.35,.025,.10,tMat('#f8fafc',.8,.02),x,-.315,6.0);
+      tBox(threeRoad, 100, .16, 5.8, tMat('#20242c',.98,.01), 20, -.42, 6.0);
+      tBox(threeRoad, 100, .035, .12, tMat('#facc15',.65,.05), 20, -.315, 3.25);
+      tBox(threeRoad, 100, .035, .12, tMat('#facc15',.65,.05), 20, -.315, 8.75);
+      for(let x=-23;x<70;x+=2.8) tBox(threeRoad,1.35,.025,.10,tMat('#f8fafc',.8,.02),x,-.315,6.0);
       // Traffic cars are separate from the train and move along the street.
       for(let i=0;i<5;i++){
         const car=new THREE.Group(), body=tMat(['#ef4444','#2563eb','#f59e0b','#e5e7eb','#16a34a'][i],.42,.28);
@@ -4256,15 +4276,14 @@ function renderEscape() {
     const level = Math.floor(distance / KM_PER_LEVEL) + 1;
     const loc = LOCATIONS[(level - 1) % LOCATIONS.length];
     const bg = tColor(loc.sky1,'#111827'); threeScene.background = bg;
-    threeScene.fog = new THREE.Fog(bg, 24, 58);
+    threeScene.fog = new THREE.Fog(bg, 22, 54);
     const locIndex=(level-1)%LOCATIONS.length; if(threeLastLocation!==locIndex){buildCity3D();threeLastLocation=locIndex;}
     if (save.trainSkin !== threeLastTrainSkin) buildTrain3D();
     syncPigModels3D();
-    const shift = (cityOffset * .006) % 52;
-    threeBuildings.forEach((b,i) => { let x = -25 + i*2.35 - shift; while(x < -28) x += 51.7; while(x > 25) x -= 51.7; b.position.x=x; });
-    threeStreetProps.forEach((p,i) => { let x=-24+i*4.25-(cityOffset*.003); while(x < -27) x += 51; while(x > 26) x -= 51; p.position.x=x; });
-    threeSleepers.forEach((sl,i) => { let x=-20+i*.98-(railOffset*.035); while(x < -21) x += 41.16; sl.position.x=x; });
-    threeTrafficCars.forEach((car,i) => { let x=-18+i*9-(cityOffset*.012); while(x < -25) x += 45; while(x > 25) x -= 45; car.position.x=x; });
+    threeBuildings.forEach((o,i) => { o.position.x = wrap3D(-25 + i*2.35 - cityTravel*.006, -28, 94); });
+    threeStreetProps.forEach((o,i) => { o.position.x = wrap3D(-24 + i*4.25 - cityTravel*.003, -27, 93.5); });
+    threeSleepers.forEach((o,i) => { o.position.x = wrap3D(-30 + i*.98 - railTravel*.035, -31, 101.92); });
+    threeTrafficCars.forEach((o,i) => { o.position.x = wrap3D(-18 + i*18 - cityTravel*.012, -25, 90); });
     if (mode === 'escape') {
       threeParticles.forEach(m => { m.visible = false; });
       if (threeBoss) threeBoss.visible = false;
@@ -4348,11 +4367,11 @@ function renderEscape() {
     // horizontal FOV keep both the pig row and upcoming obstacles in view.
     const cameraMobile = W < 620 || H > W;
     threeCamera.position.set(
-      (cameraMobile ? -14.0 : -12.5) + (shakeTime > 0 ? (Math.random() - .5) * .10 : 0),
-      (cameraMobile ? 12.2 : 10.8) + (turning > 0 ? .18 : 0),
-      cameraMobile ? 30.0 : 26.0
+      (cameraMobile ? -11.1 : -12.5) + (shakeTime > 0 ? (Math.random() - .5) * .10 : 0),
+      (cameraMobile ? 6.4 : 10.8) + (turning > 0 ? .18 : 0),
+      cameraMobile ? 5.8 : 26.0
     );
-    threeCamera.lookAt(cameraMobile ? 4.5 : 3.0, 1.9, 0);
+    threeCamera.lookAt(cameraMobile ? -2.5 : 3.0, cameraMobile ? 2.0 : 1.9, 0);
   }
 
   function renderOverlay3D() {
@@ -4520,7 +4539,7 @@ function renderEscape() {
     duckBtn.classList.toggle('active', isDucking);
     tram.heat = Math.max(0, tram.heat + (isDucking ? dt : -dt * 1.5));
     R.spawn -= dt;
-    if (R.spawn <= 0) { R.obstacles.push({ x: W + 140, type: Math.random() < 0.5 ? 'bridge' : 'branch' }); R.spawn = 2.0 + Math.random() * 0.9; }
+    if (R.spawn <= 0) { R.obstacles.push({ x: W * 2.8, type: Math.random() < 0.5 ? 'bridge' : 'branch' }); R.spawn = 2.0 + Math.random() * 0.9; }
     const tx = W * 0.28;
     let why = tram.heat >= tram.limit ? 'Пантограф держали слишком долго, свинка сгорела!' : '';
     R.obstacles.forEach(o => {
